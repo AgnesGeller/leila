@@ -9,44 +9,82 @@
   <meta property="og:title" content="LEILA — Tanulj a saját ritmusodban">
   <meta property="og:description" content="Egy kis lépés, egy biztosabb felelet. Vizsgatételek, ismétlés és szakdolgozati jegyzetek.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://agnesgeller.github.io/leila/">
+  <link rel="canonical" href="https://agnesgeller.github.io/leila/">
   <meta property="og:locale" content="hu_HU">
-  <meta property="og:image" content="assets/share.png">
+  <meta property="og:image" content="https://agnesgeller.github.io/leila/assets/share.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="LEILA — Tanulj a saját ritmusodban">
   <meta name="twitter:description" content="Egy kis lépés, egy biztosabb felelet. Vizsgatételek és szakdolgozati jegyzetek.">
-  <meta name="twitter:image" content="assets/share.png">
+  <meta name="twitter:image" content="https://agnesgeller.github.io/leila/assets/share.png">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="apple-touch-icon" href="assets/icon.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <script src="appearance.js"></script>
   <link rel="stylesheet" href="vendor/bootstrap.min.css">
   <link rel="stylesheet" href="styles.css">
   <script defer src="assets/material.js"></script>
   <script defer src="assets/thesis.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="controls.js"></script>
+  <script defer src="sync.js"></script>
+  <script defer src="activity.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Ugrás a tartalomra</a>
   <header class="topbar">
     <div class="container-xxl d-flex align-items-center justify-content-between gap-3">
       <a class="brand" href="#tetelek" aria-label="LEILA kezdőlap"><img src="assets/favicon.svg" alt="" width="40" height="40"><span>LEILA<small>a saját ritmusodban</small></span></a>
-      <nav class="main-nav" aria-label="Főmenü"><a href="#tetelek" id="nav-topics">Tételek</a><a href="#szakdolgozat" id="nav-thesis">Szakdolgozat</a></nav>
+      <nav class="main-nav" aria-label="Főmenü"><a href="#tetelek" id="nav-topics">Tételek</a><a href="#szakdolgozat" id="nav-thesis">Szakdolgozat</a><a href="#kezelo" id="manager-link" hidden>Tanári nézet</a>  <div class="app-tools" role="group" aria-label="Alkalmazásműveletek">
+    <button class="utility-button" id="refresh-app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M19 11a7 7 0 0 0-12-5L4 9m16 6-3 3A7 7 0 0 1 5 13"/></svg><span>Frissítés</span></button>
+    <button class="utility-button" id="install-app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Telepítés</span></button>
+  </div></nav>
       <button class="icon-button" id="settings-toggle" aria-label="Beállítások megnyitása" aria-expanded="false" aria-controls="settings">☷</button>
     </div>
   </header>
   <section id="settings" class="settings container-xxl" aria-label="Beállítások" hidden>
     <div class="settings-inner">
       <h2>Ahogy neked jó</h2>
+      <label class="switch-row"><input type="checkbox" id="dark-mode"> Sötét mód, világos betűkkel</label>
+      <label class="switch-row"><input type="checkbox" id="motion"> Finom térbeli mozgások</label>
+      <p class="small">Ha a készülékeden csökkentett mozgást állítottál be, azt mindig figyelembe vesszük.</p>
       <label class="switch-row"><input type="checkbox" id="sound"> Hangjelzés a helyes válasznál</label>
       <label class="switch-row"><input type="checkbox" id="vibration"> Rezgés a támogatott készülékeken</label>
-      <p class="small">A haladásod és a jegyzeteid ebben a böngészőben maradnak. Böngészőadatok törlésekor elveszhetnek. Másik eszközre mentési fájllal viheted át őket.</p>
+      <p class="small">A haladásodat és a jegyzeteidet helyben is mentjük. Készíthetsz külön fájlmentést; ezt később vissza is töltheted.</p>
       <div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-leila" id="export">Mentés fájlba</button><label class="btn btn-outline-leila mb-0">Mentés betöltése<input class="visually-hidden" id="import" type="file" accept="application/json,.json"></label></div>
-      <p class="small mt-3 mb-0">Nincs automatikus eszközszinkron. A saját válaszaidat nem küldjük szerverre.</p>
+      <section class="sync-settings" aria-labelledby="sync-heading">
+        <h3 id="sync-heading">Közös használat</h3>
+        <p class="small" id="sync-status" role="status">A szinkron előkészítése…</p>
+        <p class="small">A haladás és a szakdolgozati jegyzetek a kapcsolt eszközökön automatikusan megjelennek. A hang és a megjelenés ezen az eszközön marad.</p>
+        <p id="account-name"></p><button class="text-button" id="logout" hidden>Kijelentkezés erről az eszközről</button>
+        <div id="sync-conflict" class="feedback" hidden><p>Két eszközön eltérő változás történt. Válaszd ki, melyikkel folytassuk. Előtte mindkét változatot elmentheted.</p><div class="actions"><button class="btn btn-outline-leila" id="backup-local">Itteni változat mentése</button><button class="btn btn-outline-leila" id="backup-remote">Másik változat mentése</button></div><div class="actions"><button class="btn btn-leila" id="use-local">Az ittenivel folytatom</button><button class="btn btn-outline-leila" id="use-remote">A másikkal folytatom</button></div></div>
+      </section>
     </div>
   </section>
   <div id="storage-status" class="notice" role="status" hidden></div>
-  <main id="main" class="container-xxl" tabindex="-1"></main>
+  <div id="sharing-notice" class="sharing-notice" hidden>A haladásodat, a közös jegyzeteidet és az aktív tanulási idődet Ági is láthatja. A háttérben nyitva hagyott lap idejét nem számoljuk.</div>
+  <button id="sync-alert" class="notice sync-alert" hidden>Két mentés eltér. Megnyitom az egyeztetést.</button>
+  <section id="auth-section" class="auth-section container-xxl" aria-labelledby="login-title">
+    <p class="eyebrow">A közös tanulószigetünk</p><h1 id="login-title">Jó, hogy itt vagy.</h1><p>Az első belépés után ez az eszköz megjegyzi a hozzáférésedet.</p>
+    <form id="login-form" novalidate><label class="mini-label" for="login-role">Ki vagy?</label><select class="form-select" id="login-role"><option value="student">Leila</option><option value="manager">Ági</option></select><label class="mini-label" for="login-email">E-mail-cím</label><input id="login-email" class="form-control" type="email" autocomplete="username" value="leila@tanulo.hu" maxlength="254"><label class="mini-label" for="login-pin">Hatjegyű PIN</label><input id="login-pin" class="form-control" type="password" inputmode="numeric" autocomplete="off" maxlength="6"><div class="actions"><button class="btn btn-leila" id="login-button" type="submit">Belépek ↗</button></div><p id="login-status" class="small mt-3" role="status"></p></form>
+  </section>
+  <main id="main" class="container-xxl" tabindex="-1" hidden></main>
   <footer class="container-xxl footer"><span>LEILA <span aria-hidden="true">♡</span> apró lépések, biztosabb tudás</span><span id="save-status" role="status">Helyi mentés</span></footer>
   <div id="hearts" aria-hidden="true"></div>
+
+  <dialog id="install-dialog" aria-labelledby="install-title">
+    <h2 id="install-title">LEILA a kezdőképernyődön</h2>
+    <p>Saját ikonnal, egy érintésre is megnyithatod a tanulószigetedet.</p>
+    <div id="install-instructions"></div>
+    <p class="small">Az első teljes betöltéshez internetkapcsolat kell. Telepítéskor a meglévő haladásod ebben a böngészőben megmarad.</p>
+    <button class="btn btn-leila" id="close-install">Értem</button>
+  </dialog>
+  <dialog id="refresh-dialog" aria-labelledby="refresh-title">
+    <div class="refresh-emblem" aria-hidden="true"><img src="assets/favicon.svg" width="64" height="64" alt=""><span class="refresh-ring"></span></div>
+    <h2 id="refresh-title">Egy pillanat, felfrissülünk.</h2>
+    <p id="refresh-message" role="status">Megőrizzük a haladásodat, és megnézzük a legújabb változatot.</p>
+    <button class="btn btn-leila" id="close-refresh" hidden>Vissza a tanuláshoz</button>
+  </dialog>
   <noscript><p class="notice">A tanulási feladatokhoz engedélyezd a JavaScriptet a böngésződben.</p></noscript>
 </body>
 </html>
