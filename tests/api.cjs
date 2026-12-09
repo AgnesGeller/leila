@@ -17,9 +17,10 @@ async function call(who,action,extra={},origin='https://agnesgeller.github.io'){
  result=await call(student,'stats',{role:'manager'});assert.equal(result.status,401);
  const progress={...original,step:3,done:[0,1,2]};
  result=await call(student,'write',{revision:0,data:progress});assert.equal(result.status,200);assert.equal(result.data.revision,1);
- result=await call(manager,'read');assert.equal(result.data.data.step,3);
+ result=await call(manager,'read');assert.equal(result.data.student_data.step,3);assert.equal(result.data.data.step,0);
  result=await call(manager,'write',{revision:1,data:{...progress,step:12,thesis:{'0-0':{note:'Izolált tesztjegyzet',done:true}}}});
- assert.equal(result.data.data.step,3);assert.equal(result.data.data.thesis['0-0'].note,'Izolált tesztjegyzet');
+ assert.equal(result.data.data.step,12);assert.equal(result.data.student_data.step,3);assert.equal(result.data.data.thesis['0-0'].note,'Izolált tesztjegyzet');
+ result=await call(student,'read');assert.equal(result.data.data.step,3);
  result=await call(student,'write',{revision:0,data:original});assert.equal(result.data.conflict,true);
  const event={id:randomUUID(),kind:'time',seconds:60,step:3,at:new Date().toISOString()};
  assert.equal((await call(student,'activity',{data:event})).status,200);

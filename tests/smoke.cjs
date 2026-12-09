@@ -14,24 +14,24 @@ const server = http.createServer(async (req,res) => {
     if (!file.startsWith(root+path.sep)) throw Error('path');
     res.setHeader('Content-Type',types[path.extname(file)] || 'application/octet-stream');
     const content=await fs.readFile(file);
-    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v6','leila-v6-'+workerRevision):content);
+    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v7','leila-v7-'+workerRevision):content);
   } catch { res.statusCode = 404; res.end('Not found'); }
 });
 function attachMock(context){
-  let state={step:0,done:[],mistakes:[],drafts:{},thesis:{},oralPhase:0,order:[2,0,3,1]},revision=0;
+  let state={step:0,done:[],mistakes:[],drafts:{},thesis:{},oralPhase:0,order:[2,0,3,1]},teacherState=structuredClone(state),revision=0;
   const devices=new Map();
   return context.route('**/functions/v1/leila-sync',async route=>{
     const body=route.request().postDataJSON();
-    if(body.action==='login'){devices.set(body.device,body.role);await route.fulfill({json:{role:body.role,shared:true,revision,data:state}});return;}
+    if(body.action==='login'){devices.set(body.device,body.role);await route.fulfill({json:{role:body.role,shared:true,revision,data:body.role==='manager'?{...teacherState,thesis:state.thesis}:state,student_data:body.role==='manager'?state:null}});return;}
     const role=devices.get(body.device)||'student';
     if(body.action==='logout'){devices.delete(body.device);await route.fulfill({json:{ok:true}});return;}
     if(body.action==='activity'){await route.fulfill({json:{ok:true}});return;}
     if(body.action==='stats'){await route.fulfill({json:{days:[]}});return;}
     if(body.action==='write'){
       if(body.revision!==revision){await route.fulfill({json:{role,shared:true,revision,data:state,conflict:true}});return;}
-      state=role==='manager'?{...state,thesis:body.data.thesis}:body.data;revision++;
+      if(role==='manager'){teacherState=body.data;if(JSON.stringify(state.thesis)!==JSON.stringify(body.data.thesis)){state={...state,thesis:body.data.thesis};revision++;}}else{state=body.data;revision++;}
     }
-    await route.fulfill({json:{role,shared:true,revision,data:state}});
+    await route.fulfill({json:{role,shared:true,revision,data:role==='manager'?{...teacherState,thesis:state.thesis}:state,student_data:role==='manager'?state:null}});
   });
 }
 async function login(page,role='student'){
@@ -63,7 +63,7 @@ async function login(page,role='student'){
     await page.screenshot({path:path.join(__dirname,'artifacts','mobile-start.png'),fullPage:true});
     await noOverflow('mobile start');
     await page.click('#practice-mode');
-    await pass(); // 1 introduction
+    await submit(); // 1 introduction advances with one click
     await submit(); assert.ok(await page.locator('#feedback:not(.success)').isVisible());
     await page.selectOption('#radio','audio'); await page.selectOption('#tv','av'); await page.selectOption('#podcast','ondemand'); await pass(); // 2 matching
     await page.reload(); await page.click('#practice-mode'); assert.match(await page.locator('.step-type').innerText(),/03/);
@@ -132,12 +132,13 @@ async function login(page,role='student'){
     assert.equal(await feature.locator('html').getAttribute('data-theme'),'dark');
     await feature.reload();assert.equal(await feature.locator('#auth-section').isVisible(),false);assert.equal(await feature.locator('html').getAttribute('data-theme'),'dark');assert.equal(await feature.locator('#sound').isChecked(),false);assert.equal(await feature.locator('#vibration').isChecked(),false);
     await feature.click('#practice-mode');assert.equal(await feature.locator('.lesson').evaluate(el=>getComputedStyle(el).animationName),'none');
-    await feature.click('#settings-toggle');await feature.check('#motion');await feature.click('#settings-toggle');await feature.locator('#exercise button[type=submit]').click();assert.equal(await feature.locator('.heart').count(),5);
+    await feature.click('#settings-toggle');await feature.check('#motion');await feature.click('#settings-toggle');await feature.locator('#exercise button[type=submit]').click();
+    await feature.selectOption('#radio','audio');await feature.selectOption('#tv','av');await feature.selectOption('#podcast','ondemand');await feature.locator('#exercise button[type=submit]').click();assert.equal(await feature.locator('.heart').count(),5);
     await feature.emulateMedia({reducedMotion:'reduce'});assert.equal(await feature.locator('.heart').first().evaluate(el=>getComputedStyle(el).display),'none');
     await feature.click('#nav-thesis');await feature.locator('.thesis-chapter').first().locator('summary').click();await feature.fill('#note-0-0','Frissítésen át megőrzött jegyzet.');
     await feature.evaluate(async()=>{await navigator.serviceWorker.ready;});workerRevision='refresh-test';
     await Promise.all([feature.waitForNavigation(),feature.click('#refresh-app')]);await feature.locator('.thesis-chapter').first().locator('summary').click();assert.match(await feature.inputValue('#note-0-0'),/megőrzött/);
-    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v6-refresh-test')));
+    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v7-refresh-test')));
     await features.setOffline(true);await feature.click('#refresh-app');await feature.locator('#close-refresh').waitFor();assert.match(await feature.locator('#refresh-title').innerText(),/nem sikerült/);await feature.click('#close-refresh');await features.setOffline(false);
     await feature.click('#install-app');await feature.locator('#install-dialog').waitFor();await feature.click('#close-install');assert.ok(await feature.locator('#install-app').isVisible());
     await feature.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.defineProperties(event,{prompt:{value:async()=>{}},userChoice:{value:Promise.resolve({outcome:'dismissed'})}});dispatchEvent(event);});
@@ -148,7 +149,13 @@ async function login(page,role='student'){
     await features.close();
     const teachers=await browser.newContext({viewport:{width:320,height:900},reducedMotion:'reduce'});await attachMock(teachers);const teacher=await teachers.newPage();teacher.on('pageerror',e=>errors.push(e.message));
     await teacher.goto(url);await login(teacher,'manager');await teacher.locator('.stats-table').first().waitFor();assert.ok(await teacher.locator('#manager-link').isVisible());await noOverflow('teacher 320px',teacher);await teacher.screenshot({path:path.join(__dirname,'artifacts','teacher-mobile.png'),fullPage:true});
-    await teacher.click('#nav-topics');await teacher.locator('.notes-part').first().waitFor();await teacher.click('#manager-link');await teacher.locator('.stats-table').first().waitFor();await teachers.close();
+    await teacher.click('#nav-topics');await teacher.locator('.notes-part').first().waitFor();await teacher.click('#practice-mode');await teacher.locator('#exercise button[type=submit]').click();
+    await teacher.waitForFunction(()=>JSON.parse(localStorage.getItem('leila.sync.v1')).dirty===false);assert.match(await teacher.locator('.step-type').innerText(),/02/);
+    await teacher.selectOption('#radio','audio');await teacher.selectOption('#tv','av');await teacher.selectOption('#podcast','ondemand');await teacher.locator('#exercise button[type=submit]').click();
+    await teacher.waitForFunction(()=>JSON.parse(localStorage.getItem('leila.sync.v1')).dirty===false);assert.ok(await teacher.locator('#next-step').isVisible());
+    await teacher.click('#next-step');await teacher.waitForFunction(()=>JSON.parse(localStorage.getItem('leila.sync.v1')).dirty===false);assert.match(await teacher.locator('.step-type').innerText(),/03/);
+    await teacher.reload();await teacher.click('#practice-mode');assert.match(await teacher.locator('.step-type').innerText(),/03/);
+    await teacher.click('#manager-link');await teacher.locator('.stats-table').first().waitFor();assert.match(await teacher.locator('.manager-summary').innerText(),/0 \/ 14/);assert.ok(await teacher.locator('#logout').isVisible());await teacher.click('#logout');await teacher.locator('#auth-section').waitFor({state:'visible'});await teachers.close();
     // Denied storage must leave the app usable and explain how to export progress.
     const blocked = await context.newPage();
     await blocked.addInitScript(() => { localStorage.clear(); Storage.prototype.setItem = () => { throw new DOMException('Denied','QuotaExceededError'); }; });

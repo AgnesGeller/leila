@@ -68,6 +68,7 @@ grant select,insert,update,delete on public.leila_accounts to service_role;
 alter table public.leila_devices add column account_id uuid references public.leila_accounts(id) on delete cascade;
 alter table public.leila_devices add column revoked_at timestamptz;
 create index leila_devices_account_idx on public.leila_devices(account_id);
+alter table public.leila_accounts add column practice_snapshot jsonb not null default '{"step":0,"done":[],"mistakes":[],"drafts":{},"thesis":{},"oralPhase":0,"order":[2,0,3,1]}'::jsonb check(octet_length(practice_snapshot::text)<=524288);
 create function public.leila_sync_operation(
   p_action text,p_device_id uuid,p_device_key text,
   p_pair_token text default null,p_data jsonb default null,
@@ -125,7 +126,7 @@ begin
     insert into public.leila_devices(id,space_id,key_hash,role,account_id) values(p_device_id,v_account.space_id,v_hash,v_account.role,v_account.id)
     on conflict(id) do update set space_id=excluded.space_id,role=excluded.role,account_id=excluded.account_id,revoked_at=null where public.leila_devices.key_hash=excluded.key_hash;
     select * into v_space from public.leila_spaces where id=v_account.space_id;
-    return jsonb_build_object('role',v_account.role,'shared',true,'revision',v_space.revision,'data',v_space.snapshot);
+    return jsonb_build_object('role',v_account.role,'shared',true,'revision',v_space.revision,'data',case when v_account.role='manager' then jsonb_set(v_account.practice_snapshot,'{thesis}',v_space.snapshot->'thesis') else v_space.snapshot end,'student_data',case when v_account.role='manager' then v_space.snapshot else null end);
   end if;
   select d.space_id,d.role into v_space_id,v_role from public.leila_devices d where d.id=p_device_id and d.key_hash=v_hash and d.account_id is not null and d.revoked_at is null;
   if v_space_id is null then return jsonb_build_object('error','unauthorized'); end if;
@@ -162,14 +163,23 @@ begin
       ) s
     ),'[]'::jsonb));
   end if;
+  select a.* into v_account from public.leila_accounts a join public.leila_devices d on d.account_id=a.id where d.id=p_device_id;
   if p_action='write' then
     select * into v_space from public.leila_spaces where id=v_space_id for update;
-    if p_revision is distinct from v_space.revision then return jsonb_build_object('conflict',true,'role',v_role,'shared',true,'revision',v_space.revision,'data',v_space.snapshot); end if;
-    if v_role='manager' then p_data := jsonb_set(v_space.snapshot,'{thesis}',p_data->'thesis'); end if;
-    update public.leila_spaces set snapshot=p_data,revision=revision+1,updated_at=now() where id=v_space_id returning * into v_space;
+    if p_revision is distinct from v_space.revision and (v_role<>'manager' or p_data->'thesis' is distinct from v_space.snapshot->'thesis') then
+      return jsonb_build_object('conflict',true,'role',v_role,'shared',true,'revision',v_space.revision,'data',case when v_role='manager' then jsonb_set(v_account.practice_snapshot,'{thesis}',v_space.snapshot->'thesis') else v_space.snapshot end,'student_data',case when v_role='manager' then v_space.snapshot else null end);
+    end if;
+    if v_role='manager' then
+      update public.leila_accounts set practice_snapshot=jsonb_set(p_data,'{thesis}','{}'::jsonb) where id=v_account.id returning * into v_account;
+      if p_data->'thesis' is distinct from v_space.snapshot->'thesis' then
+        update public.leila_spaces set snapshot=jsonb_set(snapshot,'{thesis}',p_data->'thesis'),revision=revision+1,updated_at=now() where id=v_space_id returning * into v_space;
+      end if;
+    else
+      update public.leila_spaces set snapshot=p_data,revision=revision+1,updated_at=now() where id=v_space_id returning * into v_space;
+    end if;
   else select * into v_space from public.leila_spaces where id=v_space_id;
   end if;
-  return jsonb_build_object('role',v_role,'shared',true,'revision',v_space.revision,'data',v_space.snapshot);
+  return jsonb_build_object('role',v_role,'shared',true,'revision',v_space.revision,'data',case when v_role='manager' then jsonb_set(v_account.practice_snapshot,'{thesis}',v_space.snapshot->'thesis') else v_space.snapshot end,'student_data',case when v_role='manager' then v_space.snapshot else null end);
 end;
 $$;
 revoke all on function public.leila_sync_operation(text,uuid,text,text,jsonb,bigint,text,text) from public,anon,authenticated;

@@ -5,7 +5,7 @@
   let session, timer, busy=false, generation=0, conflict=null, lastLocal='', sending=false;
   const status=text=>{ $('#sync-status').textContent=text; };
   function snapshot(){const detail={};document.dispatchEvent(new CustomEvent('leila:sync-read',{detail}));return detail.data;}
-  function adopt(data){document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data}}));lastLocal=JSON.stringify(snapshot());}
+  function adopt(data,studentData){if(studentData)document.dispatchEvent(new CustomEvent('leila:student-state',{detail:{data:studentData}}));document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data}}));lastLocal=JSON.stringify(snapshot());}
   function persist(){localStorage.setItem(KEY,JSON.stringify(session));}
   function newSession(){return {device:crypto.randomUUID(),key:Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join(''),ready:false,revision:0,dirty:false,role:'student',shared:true};}
   function announce(){
@@ -43,7 +43,7 @@
       const result=await request(session.dirty?'write':'read',{data:local,revision:session.revision});
       session.role=result.role;session.shared=true;session.revision=result.revision;announce();
       if(result.conflict){session.dirty=true;persist();showConflict(result);return;}
-      if(generation===atStart){adopt(result.data);session.dirty=false;}else session.dirty=true;
+      if(generation===atStart){adopt(result.data,result.student_data);session.dirty=false;}else session.dirty=true;
       persist();status('Szinkronizálva. A haladás és a közös jegyzetek naprakészek.');
       await loadStats();flushActivity();
     }catch(error){status(describe(error));if(error.message==='unauthorized'){session.ready=false;persist();announce();}}
@@ -63,7 +63,7 @@
       const local=snapshot(),result=await request('login',{data:{pin},role});
       Object.assign(session,{ready:true,role:result.role,revision:result.revision});
       $('#login-pin').value='';$('#login-status').textContent='';
-      if(result.role==='student'&&!meaningful(result.data)&&meaningful(local)){session.dirty=true;lastLocal=JSON.stringify(local);}else adopt(result.data);
+      if(result.role==='student'&&!meaningful(result.data)&&meaningful(local)){session.dirty=true;lastLocal=JSON.stringify(local);}else adopt(result.data,result.student_data);
       persist();announce();location.hash=result.role==='manager'?'#kezelo':'#tetelek';
       await synchronize();
     }catch(error){$('#login-pin').value='';session=null;$('#login-status').textContent=['QuotaExceededError','SecurityError'].includes(error.name)?'A böngésző nem engedi a helyi mentést. Engedélyezd a tárhelyet a megjegyzett belépéshez.':describe(error);announce();}

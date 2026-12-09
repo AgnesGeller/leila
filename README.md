@@ -18,7 +18,7 @@ A böngésző a sikeres belépés után véletlenszerű, visszavonható eszközh
 
 ## Tananyag és gyakorlás
 
-A Tételek nézet mindig a tananyaggal indul. Az 1. tétel a–d részei teljes szöveggel, kulcsszavakkal és példákkal olvashatók. A „Jöhet a gyakorlás” gomb indítja a 14 lépéses tanulási kört. Később a mentett lépésnél lehet folytatni.
+A Tételek nézet mindig a tananyaggal indul. Az 1. tétel a–d részei teljes szöveggel, kulcsszavakkal és példákkal olvashatók. A „Jöhet a gyakorlás” gomb indítja a 14 lépéses tanulási kört. Minden feladat előtt külön „Mit csinálj?” útmutató magyarázza el a válaszadás módját és a következő gomb használatát. A rövid ráhangoló magyarázat után egyetlen gomb indítja a párosítást; nincs külön sikerüzeneten átvezető lépés. Később a mentett lépésnél lehet folytatni.
 
 Párosítás, többválaszos feladat, szövegbevitel, hibajavítás, sorrendezés, képes párosítás, vegyes ismétlés, saját példa és két szakaszos szóbeli felelet váltja egymást. A nyitott és szóbeli válaszok önellenőrzéssel zárulnak; nincs automatikus szövegértékelés vagy hangrögzítés. Egy lezárt kör önmagában nem jelent bizonyított tartós tudást.
 
@@ -30,7 +30,7 @@ Források: a rendelkezésre bocsátott `reviewed_book.json` első tétele az `as
 
 Áginál a felső menüben külön Tanári nézet nyílik. Itt a mai, az aktuális hét és hónap aktív tanulási ideje, feladatlezárásai és újrapróbálásai, napi bontás és a 14 lépés állapota látható. A nap- és időszakhatárok budapesti idő szerint számítódnak. A tanulói nézet ugyanazt a tananyagot és az utolsó szinkronizált állapotot mutatja; ez nem képernyőközvetítés.
 
-Csak a látható, fókuszban lévő tanulói lap aktív idejét számoljuk. Egy perc művelet nélküli idő után a mérés szünetel. Az ugyanabban a böngészőben nyitott lapok időmérését rövid helyi foglalás hangolja össze. Ági nézete nem növeli Leila használati idejét, és nem írhatja át a szerveren Leila előrehaladását. A közös szakdolgozati jegyzetek mindkét hozzáféréssel szerkeszthetők.
+Csak a látható, fókuszban lévő tanulói lap aktív idejét számoljuk. Egy perc művelet nélküli idő után a mérés szünetel. Az ugyanabban a böngészőben nyitott lapok időmérését rövid helyi foglalás hangolja össze. Ági nézete nem növeli Leila használati idejét, és nem írhatja át a szerveren Leila előrehaladását. Ági saját gyakorlása külön, a saját fiókjában mentődik; a háttérszinkron nem állítja vissza Leila állapotára. A tanári összesítő mindig Leila külön haladását mutatja. A közös szakdolgozati jegyzetek mindkét hozzáféréssel szerkeszthetők. Leila felületén nincs tanári vagy tanulói nézetváltó felirat.
 
 Leila számára jól látható a haladás, a jegyzetek és az aktív idő megosztásáról szóló tájékoztatás. Arról nincs megtekintési értesítés vagy jelenlétjelzés, hogy Ági mikor ellenőrzi a tanári oldalt. A mérés előtti használatot nem becsüljük meg. Az események legfeljebb 180 napig maradnak meg, a statisztika az utolsó 90 napból kérhető le.
 
@@ -50,11 +50,13 @@ Séma: `supabase/leila-schema.sql`. Végpont: `supabase/functions/leila-sync/ind
 
 A hang, a finom térbeli mozgások és a támogatott készülékeken a rezgés alapból bekapcsolt. A Beállításokban külön kikapcsolhatók, a választás megmarad. Az új alapértékek az első frissítéskor egyszer érvényesülnek; a későbbi saját beállításokat megőrizzük. A hang csak felhasználói művelet után szólalhat meg. A rezgést például nem minden iPhone-böngésző támogatja.
 
-Rövid perspektivikus lapváltások, térben forduló szívecskék, finoman mozduló arany rajz és gombvisszajelzések készülnek CSS-sel. Olvasás közben nyugodtan marad a tananyag. A rendszer csökkentett mozgás beállítása mindig elsőbbséget élvez. A sötét mód a tananyagra, jegyzetekre, űrlapokra, tanári táblázatokra és párbeszédablakokra is vonatkozik.
+A világos megjelenés barackos és rózsaszín alapszíneket használ. A címek Allura kézírásos betűtípussal jelennek meg, a tananyagszöveg jól olvasható marad. A betűfájl helyben van az `assets/fonts` mappában, saját OFL-licencével; a magyar ékezetes karaktereket ellenőriztük.
+
+Rövid perspektivikus lapváltások, térben forduló szívecskék, finoman mozduló arany rajz és gombvisszajelzések készülnek CSS-sel. Olvasás közben nyugodtan marad a tananyag. A rendszer csökkentett mozgás beállítása mindig elsőbbséget élvez. A sötét mód a tananyagra, jegyzetekre, űrlapokra, tanári táblázatokra és párbeszédablakokra is vonatkozik. A szakdolgozat fejezeteinél rendes lefelé mutató nyíl jelzi a kinyithatóságot, nyitott állapotban felfelé mutat.
 
 ## Frissítés és telepítés
 
-A **Frissítés** mindig a görgetéskor is látható felső menüben van. Mentési kísérlet után hálózaton ellenőrzi a változatot, visszajelzést ad és újratölti az oldalt. Hálózati hibánál visszaenged a megnyitott alkalmazásba. A frissítés nem törli a belépést vagy a helyi adatokat.
+A **Frissítés** mindig a görgetéskor is látható felső menüben van. Ugyanitt található a belépés után látható **Kilépés** gomb. Mentési kísérlet után a frissítés hálózaton ellenőrzi a változatot, visszajelzést ad és újratölti az oldalt. Hálózati hibánál visszaenged a megnyitott alkalmazásba. A frissítés nem törli a belépést vagy a helyi adatokat.
 
 A **Telepítés** gomb szintén a felső menüben van. Támogatott böngészőben a telepítési ablakot nyitja meg; egyébként az eszközhöz illő útmutatót mutatja. iPhone-on és iPaden a Safari megosztási menüjében a Főképernyőhöz adás használható. A gomb igazolt telepítési esemény vagy önálló alkalmazásablakban történő megnyitás után eltűnik. Az útmutató megnyitását és az elutasítást nem tekintjük telepítésnek. A böngészők a későbbi eltávolítást nem mindenhol jelzik.
 

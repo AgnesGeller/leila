@@ -38,7 +38,7 @@
       <nav class="main-nav" aria-label="Főmenü"><a href="#tetelek" id="nav-topics">Tételek</a><a href="#szakdolgozat" id="nav-thesis">Szakdolgozat</a><a href="#kezelo" id="manager-link" hidden>Tanári nézet</a>  <div class="app-tools" role="group" aria-label="Alkalmazásműveletek">
     <button class="utility-button" id="refresh-app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M19 11a7 7 0 0 0-12-5L4 9m16 6-3 3A7 7 0 0 1 5 13"/></svg><span>Frissítés</span></button>
     <button class="utility-button" id="install-app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Telepítés</span></button>
-  </div></nav>
+  <button class="utility-button" id="logout" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m4-13 5 5-5 5M8 12h11"/></svg><span>Kilépés</span></button></div></nav>
       <button class="icon-button" id="settings-toggle" aria-label="Beállítások megnyitása" aria-expanded="false" aria-controls="settings">☷</button>
     </div>
   </header>
@@ -56,7 +56,7 @@
         <h3 id="sync-heading">Közös használat</h3>
         <p class="small" id="sync-status" role="status">A szinkron előkészítése…</p>
         <p class="small">A haladás és a szakdolgozati jegyzetek a kapcsolt eszközökön automatikusan megjelennek. A hang és a megjelenés ezen az eszközön marad.</p>
-        <p id="account-name"></p><button class="text-button" id="logout" hidden>Kijelentkezés erről az eszközről</button>
+        <p id="account-name"></p>
         <div id="sync-conflict" class="feedback" hidden><p>Két eszközön eltérő változás történt. Válaszd ki, melyikkel folytassuk. Előtte mindkét változatot elmentheted.</p><div class="actions"><button class="btn btn-outline-leila" id="backup-local">Itteni változat mentése</button><button class="btn btn-outline-leila" id="backup-remote">Másik változat mentése</button></div><div class="actions"><button class="btn btn-leila" id="use-local">Az ittenivel folytatom</button><button class="btn btn-outline-leila" id="use-remote">A másikkal folytatom</button></div></div>
       </section>
     </div>

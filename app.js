@@ -4,6 +4,7 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
   const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const stable = value => JSON.stringify(value,(_,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b))):item);
   const fresh = () => ({version:1, preferencesVersion:2, step:0, done:[], mistakes:[], drafts:{}, thesis:{}, theme:'light', motion:true, sound:true, vibration:true, oralPhase:0, order:[2,0,3,1], updated:null});
   function validate(raw) {
     if (!raw || raw.version !== 1 || !Number.isInteger(raw.step) || raw.step < 0 || raw.step > 14) throw Error('format');
@@ -20,7 +21,7 @@
     result.updated = typeof raw.updated === 'string' ? raw.updated.slice(0,40) : null;
     return result;
   }
-  let state = fresh(), mode = 'notes', saveTimer, storageFailed = false, syncRole = 'student', managerStats = [];
+  let state = fresh(), mode = 'notes', saveTimer, storageFailed = false, syncRole = 'student', syncReady = false, managerStats = [], studentState = null;
   try { const saved = localStorage.getItem(KEY); if (saved) state = validate(JSON.parse(saved)); }
   catch { notice('A korábbi mentést nem sikerült beolvasni. Tanulhatsz tovább; a fontos jegyzeteidről készíts fájlmentést.'); }
   function notice(message) { const el = $('#storage-status'); el.textContent = message; el.hidden = false; }
@@ -40,6 +41,22 @@
   const parts = window.LEILA_MATERIAL.parts;
   const chapters = window.LEILA_THESIS;
   const steps = ['Ráhangolódás','Párosítás','Két nézőpont','Szókiegészítés','Hibavadászat','Hétköznapi döntés','Egy kis visszahívás','Kérdésválogatás','Mondatépítés','Képes párosítás','Fogalomfelidézés','Vegyes visszatérés','Saját mondat','Szóbeli lezárás'];
+  const instructions = [
+    'Olvasd el a rövid magyarázatot. Ha kész vagy, az „Elolvastam, jöhet a párosítás” gombbal lépj tovább.',
+    'Mindhárom médium mellett nyisd le a listát, és válaszd ki a hozzá tartozó közlési formát. Ha mindhárom kész, nyomd meg az Ellenőrzöm gombot.',
+    'Két helyes állítást keresünk. Koppints mindkettőre, hogy pipa legyen mellettük, majd nyomd meg az Ellenőrzöm gombot.',
+    'Írd a mezőbe az ügyfélkapcsolat-kezelés hárombetűs rövidítését, majd nyomd meg az Ellenőrzöm gombot.',
+    'Írd át az idézett mondatot úgy, hogy igaz legyen. A Megnézem a javítást gomb után hasonlítsd össze a mondatodat a magyarázattal.',
+    'Válassz egyet a két válasz közül: koppints a helyesnek gondolt mondatra, majd nyomd meg az Ellenőrzöm gombot.',
+    'Koppints a megfelelő hozzáférési módra, majd nyomd meg az Ellenőrzöm gombot. Most egyetlen választ jelölj.',
+    'Koppints arra a kérdésre, amelyik jobban feltárja az ember személyiségét, majd nyomd meg az Ellenőrzöm gombot.',
+    'A sorok melletti ↑ és ↓ gombokkal rendezd időrendbe a lépéseket. Legfelül legyen az első, legalul az utolsó. Utána nyomd meg az Ellenőrzöm gombot.',
+    'Mindhárom rajz mellett nyisd le a listát, és válaszd ki, mire szolgál az adott alkalmazás. Ha mindhárom pár kész, nyomd meg az Ellenőrzöm gombot.',
+    'Írd a mezőbe a leírt megoldás nevét, majd nyomd meg az Ellenőrzöm gombot. Egyetlen szakkifejezést keresünk.',
+    'Mindhárom kérdés alatt válassz egy választ a listából. Az Ellenőrzöm gomb mindhármat ellenőrzi. Amelyik még nem sikerül, annál segítség jelenik meg.',
+    'Írj egy helyalapú szolgáltatást, majd egy hozzá kapcsolódó adatvédelmi kockázatot. Az összehasonlítás gomb után ellenőrizd a saját példádat.',
+    'Mondd el hangosan mind a négy témakör rövid feleletét. Minden elmondott rész után pipáld ki az alatta lévő négyzetet. Ha mind a négy kész, nyomd meg az alsó gombot.'
+  ];
   const successes = ['Kezdjük egy könnyű kapcsolással!','Megtaláltad az összetartozókat! ♡','Igen! A technológia és a műsorrend két külön szempont.','CRM — ezt már elő is hívtad!','Jó irány: stratégia és szervezeti folyamat is.','Pontosan: a vásárlás önmagában nem az.','Lekérhető! Másképp kérdeztük, mégis felismerted.','Ez már történetet és motivációt nyit meg.','Összeállt az interjú gondolatmenete.','A helyadatból hasznos szolgáltatás lett.','Geofencing! Ezt a nehezebb szót is eltaláltad.','Három témát is visszahívtál, új megfogalmazásban.','A példádat már az adatvédelemmel is összekapcsoltad.','Ma ezeket már segítség nélkül is felidézted.'];
   const flower = '<svg class="intro-mark" viewBox="0 0 160 160" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="1"><ellipse cx="80" cy="56" rx="17" ry="37"/><ellipse cx="80" cy="56" rx="17" ry="37" transform="rotate(60 80 80)"/><ellipse cx="80" cy="56" rx="17" ry="37" transform="rotate(120 80 80)"/><ellipse cx="80" cy="56" rx="17" ry="37" transform="rotate(180 80 80)"/><ellipse cx="80" cy="56" rx="17" ry="37" transform="rotate(240 80 80)"/><ellipse cx="80" cy="56" rx="17" ry="37" transform="rotate(300 80 80)"/><circle cx="80" cy="80" r="9"/></g></svg>';
   function option(name, value, text, type = 'radio') { return `<label class="option"><input type="${type}" name="${name}" value="${value}"><span>${text}</span></label>`; }
@@ -49,6 +66,7 @@
   function checkButton(label = 'Ellenőrzöm') { return `<div class="actions"><button class="btn btn-leila" type="submit">${label} <span aria-hidden="true">↗</span></button></div>`; }
   const icon = type => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${type === 0 ? '<path d="M24 5 7 39l17-9 17 9Z"/><path d="M24 5v25"/>' : type === 1 ? '<path d="M4 13h25v23H4zM29 22h8l7 8v6H29"/><circle cx="12" cy="37" r="4"/><circle cx="36" cy="37" r="4"/><path d="M10 20h12M10 26h8"/>' : '<path d="M10 34V10h28v28H14" stroke-dasharray="4 3"/><path d="M4 25h20m-6-6 6 6-6 6"/><circle cx="34" cy="12" r="7"/>'}</svg>`;
   function render() {
+    if(location.hash==='#kezelo'&&syncReady&&syncRole!=='manager')history.replaceState(null,'',location.pathname+location.search+'#tetelek');
     for (const [id,hash] of [['nav-topics','#tetelek'],['nav-thesis','#szakdolgozat'],['manager-link','#kezelo']]) {
       if ((location.hash || '#tetelek') === hash) $('#'+id).setAttribute('aria-current','page'); else $('#'+id).removeAttribute('aria-current');
     }
@@ -70,10 +88,11 @@
   }
   function topicForStep(step) { return step <= 2 || step === 6 ? 0 : step <= 5 ? 1 : step <= 8 ? 2 : 3; }
   function renderManager() {
+    const progress = studentState || fresh();
     applyTheme();
     $('#motion').checked=state.motion; document.body.dataset.motion=state.motion?'on':'off';
     $('#sound').checked=state.sound; $('#vibration').checked=state.vibration;
-    $('#main').innerHTML = `<section class="intro"><p class="eyebrow">Ági tanári oldala</p><h1>Együtt haladunk.</h1><p>Leila megosztott haladása és aktív tanulási ideje. Az összesítések budapesti idő szerint készülnek.</p></section>${syncRole === 'manager' ? `<section class="manager-summary">${renderStats()}<h2>1. tétel · a–d</h2><p><strong>${state.done.length} / 14</strong> teljesített lépés · ${state.step === 14 ? 'A tanulási kör lezárva.' : `Következő lépés: ${state.step+1}. — ${steps[state.step]}`}</p><p>${state.mistakes.length} lépésnél volt újrapróbálás vagy pontosítás.</p><p class="small">A szabad szöveges és szóbeli feladatok önellenőrzéssel zárulnak. A teljesített kör nem jelent automatikusan tartósan elsajátított tudást.</p><div class="actions mb-4"><a class="btn btn-leila" href="#tetelek">Tanulói nézet</a><a class="btn btn-outline-leila" href="#szakdolgozat">Szakdolgozati jegyzetek</a></div><h3>A kör lépései</h3>${steps.map((title,i) => `<div class="done-topic"><span>${state.done.includes(i) ? '✓' : '○'}</span>${i+1}. ${title}${state.mistakes.includes(i) ? ' — újrapróbálással' : ''}</div>`).join('')}</section>` : '<p>Ehhez a nézethez Ági hozzáférésével lépj be.</p>'}`;
+    $('#main').innerHTML = `<section class="intro"><p class="eyebrow">Ági tanári oldala</p><h1>Együtt haladunk.</h1><p>Leila megosztott haladása és aktív tanulási ideje. Az összesítések budapesti idő szerint készülnek.</p></section>${syncRole === 'manager' ? `<section class="manager-summary">${renderStats()}<h2>1. tétel · a–d</h2><p><strong>${progress.done.length} / 14</strong> teljesített lépés · ${progress.step === 14 ? 'A tanulási kör lezárva.' : `Következő lépés: ${progress.step+1}. — ${steps[progress.step]}`}</p><p>${progress.mistakes.length} lépésnél volt újrapróbálás vagy pontosítás.</p><p class="small">A szabad szöveges és szóbeli feladatok önellenőrzéssel zárulnak. A teljesített kör nem jelent automatikusan tartósan elsajátított tudást.</p><div class="actions mb-4"><a class="btn btn-leila" href="#tetelek">Saját gyakorlás</a><a class="btn btn-outline-leila" href="#szakdolgozat">Szakdolgozati jegyzetek</a></div><h3>A kör lépései</h3>${steps.map((title,i) => `<div class="done-topic"><span>${progress.done.includes(i) ? '✓' : '○'}</span>${i+1}. ${title}${progress.mistakes.includes(i) ? ' — újrapróbálással' : ''}</div>`).join('')}</section>` : '<p>Ehhez a nézethez Ági hozzáférésével lépj be.</p>'}`;
   }
   function renderStats() {
     const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Budapest',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -91,7 +110,7 @@
     if (s === 14) { renderComplete(); return; }
     let body = '';
     switch (s) {
-      case 0: body = `<h2>Kezdjük egy könnyű kapcsolással!</h2><p class="lead-copy">Képzeld el, hogy reggel rádiót hallgatsz, este pedig megnézel egy műsort. Mindkettő elektronikus médium: elektronikus technológiával készít, továbbít vagy jelenít meg információt.</p><div class="analogy">A rádió <strong>hanggal</strong>, a televízió <strong>hanggal és képpel</strong> mesél. De más kérdés az, <em>hogyan működik</em>, és az, <em>mikor indíthatod el</em>.</div><p>Az analóg vagy digitális a technológiát jelöli. A lineáris műsor kötött rendben érkezik; a lekérhetőt te indítod el. Ugyanazt a rádióadást élőben és később podcastként is hallgathatod: ez a médiakonvergencia egyik példája.</p>${checkButton('Jöhet az első kapcsolás')}`; break;
+      case 0: body = `<h2>Kezdjük egy könnyű kapcsolással!</h2><p class="lead-copy">Képzeld el, hogy reggel rádiót hallgatsz, este pedig megnézel egy műsort. Mindkettő elektronikus médium: elektronikus technológiával készít, továbbít vagy jelenít meg információt.</p><div class="analogy">A rádió <strong>hanggal</strong>, a televízió <strong>hanggal és képpel</strong> mesél. De más kérdés az, <em>hogyan működik</em>, és az, <em>mikor indíthatod el</em>.</div><p>Az analóg vagy digitális a technológiát jelöli. A lineáris műsor kötött rendben érkezik; a lekérhetőt te indítod el. Ugyanazt a rádióadást élőben és később podcastként is hallgathatod: ez a médiakonvergencia egyik példája.</p>${checkButton('Elolvastam, jöhet a párosítás')}`; break;
       case 1: body = `<h2>Mi mivel mesél?</h2><p>Párosítsd a médiumot a legjellemzőbb közlési formájával.</p>${select('radio','Rádió',[['av','Hang és kép'],['ondemand','Jellemzően lekérhető hang'],['audio','Hang']])}${select('tv','Televízió',[['audio','Hang'],['av','Hang és kép'],['ondemand','Jellemzően lekérhető hang']])}${select('podcast','Podcast',[['av','Hang és kép'],['audio','Kötött műsorrendű hang'],['ondemand','Jellemzően lekérhető hang']])}${checkButton()}`; break;
       case 2: body = `<h2>Lehet egy rádióadás egyszerre digitális és lineáris?</h2><p>Jelöld meg az összes helyes állítást. Két jó válasz van.</p><div class="options">${option('dimensions','yes','Igen, mert ez két külön osztályozási szempont.','checkbox')}${option('dimensions','no','Nem, a digitális mindig lekérhető.','checkbox')}${option('dimensions','schedule','A digitális a technológiát, a lineáris a kötött műsorrendet jelöli.','checkbox')}</div>${checkButton()}`; break;
       case 3: body = `<h2>Három betű, sok kapcsolat.</h2><p class="lead-copy">Az ügyfélkapcsolat-kezelés rövidítése: <strong>___</strong>.</p>${field('crm','Írd be a rövidítést!')}${checkButton()}`; break;
@@ -106,12 +125,13 @@
       case 12: body = `<h2>Most kösd a saját világodhoz.</h2><p class="lead-copy">Mondj egy helyalapú alkalmazást, és egy adatvédelmi kockázatát.</p>${textarea('own-example','A te példád és a hozzá kapcsolódó kockázat')}${checkButton('Összehasonlítom a kapaszkodóval')}`; break;
       case 13: body = renderOral(); break;
     }
-    $('#lesson').innerHTML = `<p class="step-type">${String(s+1).padStart(2,'0')} / ${steps[s]}</p><form id="exercise" novalidate>${body}</form><div id="feedback" class="feedback" role="status" hidden></div>${s > 0 ? '<button class="text-button mt-3" id="back-step">← Előző lépés</button>' : ''}`;
+    const task = state.done.includes(s) && s>0 ? 'Ezt a feladatot már teljesítetted. A Következő feladat gombbal folytasd, vagy az Előző lépés gombbal nézd át újra a korábbi részt.' : instructions[s];
+    $('#lesson').innerHTML = `<p class="step-type">${String(s+1).padStart(2,'0')} / ${steps[s]}</p><div class="task-instruction"><strong>Mit csinálj?</strong><p>${task}</p></div><form id="exercise" novalidate>${body}</form><div id="feedback" class="feedback" role="status" hidden></div>${s > 0 ? '<button class="text-button mt-3" id="back-step">← Előző lépés</button>' : ''}`;
     restoreDrafts();
     if (s === 8) renderOrder();
     $('#exercise').onsubmit = e => { e.preventDefault(); submitStep(); };
     if ($('#back-step')) $('#back-step').onclick = () => { state.step--; save(); render(); focusLesson(); };
-    if (state.done.includes(s)) { feedback(true,successes[s],true); lockExercise(); }
+    if (state.done.includes(s) && s>0) { feedback(true,successes[s],true); lockExercise(); }
   }
   function restoreDrafts() {
     all('[data-draft]').forEach(el => { el.value = state.drafts[el.dataset.draft] || ''; el.addEventListener('input', () => { state.drafts[el.dataset.draft] = el.value; scheduleSave(); }); });
@@ -128,7 +148,7 @@
   }
   function feedback(ok,message,next = false) {
     const box = $('#feedback'); box.hidden = false; box.className = 'feedback' + (ok ? ' success' : '');
-    box.innerHTML = `<p>${escape(message)}</p>${next ? `<button type="button" class="btn btn-leila" id="next-step">${state.step === 13 ? 'Lezárom a mai kört' : 'Mehetünk tovább'} ↗</button>` : ''}`;
+    box.innerHTML = `<p>${escape(message)}</p>${next ? `<button type="button" class="btn btn-leila" id="next-step">${state.step === 13 ? 'Befejezem a kört' : 'Következő feladat'} →</button>` : ''}`;
     if (next) $('#next-step').onclick = () => { state.step++; save(); render(); focusLesson(); };
   }
   function focusLesson() { const target = $('#lesson h2') || $('#main h1'); target.setAttribute('tabindex','-1'); target.focus({preventScroll:true}); if (window.innerWidth < 768) target.scrollIntoView({block:'start',behavior:'instant'}); }
@@ -139,7 +159,9 @@
   const normalized = value => value.trim().toLocaleLowerCase('hu').replace(/[.!?\s-]/g,'');
   function submitStep() {
     switch (state.step) {
-      case 0: pass('Már megvan az első kapcsolat. Jöhet egy könnyű párosítás!'); break;
+      case 0:
+        if(!state.done.includes(0)){state.done.push(0);document.dispatchEvent(new CustomEvent('leila:activity',{detail:{kind:'success',seconds:0,step:0}}));}
+        state.step=1;save();render();focusLesson();break;
       case 1: if ($('#radio').value === 'audio' && $('#tv').value === 'av' && $('#podcast').value === 'ondemand') pass(); else fail('Nézd meg még egyszer: a rádió hangot közvetít, a televízió hangot és képet. A podcastot jellemzően te indítod el.'); break;
       case 2: if (all('input[name=dimensions]:checked').map(e => e.value).sort().join(',') === 'schedule,yes') pass(); else fail('Két állítás helyes. A digitális technológiát jelent; ettől még kötött műsorrendben is szólhat az adás.'); break;
       case 3: if (normalized($('#crm').value) === 'crm') pass(); else fail('Az angol Customer Relationship Management három kezdőbetűjét keressük. Próbáld újra!'); break;
@@ -170,7 +192,7 @@
   }
   function compare(solution,criterion) {
     const box = $('#feedback'); box.hidden = false; box.className = 'feedback';
-    box.innerHTML = `<p><strong>Megoldási kapaszkodó</strong></p><p class="mt-2">${escape(solution)}</p><p class="small mt-3">A saját megfogalmazásodat te ellenőrzöd. Nem kell szó szerint egyeznie.</p><label class="check-row"><input type="checkbox" id="self-check"><span>${escape(criterion)}</span></label><div class="actions"><button class="btn btn-leila" id="self-pass">Megvan az összefüggés</button><button class="text-button" id="self-retry">Pontosítom a válaszom</button></div>`;
+    box.innerHTML = `<p><strong>Így ellenőrizd a válaszodat</strong></p><p class="mt-2">${escape(solution)}</p><p class="small mt-3">Olvasd vissza a saját válaszodat. Ha a következő állítás igaz rá, pipáld ki, és nyomd meg a Megvan az összefüggés gombot. Ha még hiányos, javítsd a szövegmezőben. Nem kell szó szerint egyeznie a példával.</p><label class="check-row"><input type="checkbox" id="self-check"><span>${escape(criterion)}</span></label><div class="actions"><button class="btn btn-leila" id="self-pass">Megvan az összefüggés</button><button class="text-button" id="self-retry">Pontosítom a válaszom</button></div>`;
     $('#self-pass').onclick = () => { if (!$('#self-check').checked) { $('#self-check').focus(); return; } pass(); };
     $('#self-retry').onclick = () => { if (!state.mistakes.includes(state.step)) state.mistakes.push(state.step); save(); $('textarea', $('#exercise')).focus(); };
   }
@@ -183,7 +205,7 @@
     $('#read-notes').onclick = () => { mode = 'notes'; render(); focusLesson(); };
   }
   function celebrate() {
-    if (state.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i=0;i<5;i++) { const heart = document.createElement('span'); heart.className = 'heart'; heart.textContent = '♡'; heart.style.left = `${38+i*6}%`; heart.style.setProperty('--heart-drift',`${(i-2)*12}px`); heart.style.animationDelay = `${i*.08}s`; $('#hearts').append(heart); setTimeout(() => heart.remove(),2200); }
+    if (state.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i=0;i<5;i++) { const heart = document.createElement('span'); heart.className = 'heart'; heart.textContent = '♥'; heart.style.left = `${38+i*6}%`; heart.style.setProperty('--heart-drift',`${(i-2)*12}px`); heart.style.animationDelay = `${i*.08}s`; $('#hearts').append(heart); setTimeout(() => heart.remove(),2200); }
     if (state.vibration && navigator.vibrate) navigator.vibrate(35);
     if (state.sound) playSound();
   }
@@ -195,7 +217,7 @@
   function renderThesis() {
     const total = chapters.reduce((n,c) => n+c.sections.length,0);
     let done = 0; chapters.forEach((c,i) => c.sections.forEach((_,j) => { if (state.thesis[`${i}-${j}`]?.done) done++; }));
-    $('#main').innerHTML = `<section class="intro thesis-heading"><p class="eyebrow">A gondolataidnak is legyen helye</p><h1>A szakdolgozatod, lépésről lépésre.</h1><p>Online könyvajánlások a YouTube-on – Az EsztiHobbik csatorna könyves videóinak tartalomelemzése</p></section><div class="thesis-list"><p class="small">A tervezett tartalomjegyzéked alapján · 40 oldal a jegyzékek és mellékletek nélkül</p><div class="thesis-progress"><p id="thesis-count">${done} / ${total} rész késznek jelölve</p><div class="progress-track" role="progressbar" aria-label="A szakdolgozat készültsége" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><div class="progress-fill" style="width:${done/total*100}%"></div></div></div>${chapters.map((c,i) => `<details class="thesis-chapter"><summary><span class="chapter-number">${i < 5 ? '0'+(i+1) : '＋'}</span><span class="chapter-title">${escape(c.title)}</span><span class="chapter-pages">${c.pages ? c.pages+' oldal' : ''} <span aria-hidden="true">⌄</span></span></summary><div class="chapter-inner">${c.sections.map((s,j) => { const id = `${i}-${j}`, entry = state.thesis[id] || {}; return `<section class="section-note"><label class="check-row"><input type="checkbox" data-thesis-done="${id}" ${entry.done ? 'checked' : ''}><span>${i < 5 ? `${i+1}.${j+1}. ` : ''}${escape(s)}</span></label><label class="mini-label" for="note-${id}">Saját jegyzet</label><textarea class="form-control" rows="3" maxlength="8000" id="note-${id}" data-thesis-note="${id}">${escape(entry.note || '')}</textarea></section>`; }).join('')}</div></details>`).join('')}<p class="small mt-4">A pipák a saját készültségjelöléseid. A vázlathoz saját jegyzetet adhatsz; kidolgozott szakdolgozati szöveget a forrás nem tartalmaz.</p></div>`;
+    $('#main').innerHTML = `<section class="intro thesis-heading"><p class="eyebrow">A gondolataidnak is legyen helye</p><h1>A szakdolgozatod, lépésről lépésre.</h1><p>Online könyvajánlások a YouTube-on – Az EsztiHobbik csatorna könyves videóinak tartalomelemzése</p></section><div class="thesis-list"><p class="small">A tervezett tartalomjegyzéked alapján · 40 oldal a jegyzékek és mellékletek nélkül</p><div class="thesis-progress"><p id="thesis-count">${done} / ${total} rész késznek jelölve</p><div class="progress-track" role="progressbar" aria-label="A szakdolgozat készültsége" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><div class="progress-fill" style="width:${done/total*100}%"></div></div></div>${chapters.map((c,i) => `<details class="thesis-chapter"><summary><span class="chapter-number">${i < 5 ? '0'+(i+1) : '＋'}</span><span class="chapter-title">${escape(c.title)}</span><span class="chapter-pages">${c.pages ? c.pages+' oldal' : ''} <svg class="chapter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></span></summary><div class="chapter-inner">${c.sections.map((s,j) => { const id = `${i}-${j}`, entry = state.thesis[id] || {}; return `<section class="section-note"><label class="check-row"><input type="checkbox" data-thesis-done="${id}" ${entry.done ? 'checked' : ''}><span>${i < 5 ? `${i+1}.${j+1}. ` : ''}${escape(s)}</span></label><label class="mini-label" for="note-${id}">Saját jegyzet</label><textarea class="form-control" rows="3" maxlength="8000" id="note-${id}" data-thesis-note="${id}">${escape(entry.note || '')}</textarea></section>`; }).join('')}</div></details>`).join('')}<p class="small mt-4">A pipák a saját készültségjelöléseid. A vázlathoz saját jegyzetet adhatsz; kidolgozott szakdolgozati szöveget a forrás nem tartalmaz.</p></div>`;
     all('[data-thesis-done]').forEach(el => el.onchange = () => { const id = el.dataset.thesisDone; state.thesis[id] ||= {note:'',done:false}; state.thesis[id].done = el.checked; save(); const count = all('[data-thesis-done]:checked').length; $('#thesis-count').textContent = `${count} / ${total} rész késznek jelölve`; $('.progress-fill').style.width = `${count/total*100}%`; $('[role=progressbar]').setAttribute('aria-valuenow',count); });
     all('[data-thesis-note]').forEach(el => el.oninput = () => { const id = el.dataset.thesisNote; state.thesis[id] ||= {note:'',done:false}; state.thesis[id].note = el.value; scheduleSave(); });
   }
@@ -213,16 +235,18 @@
   });
   document.addEventListener('leila:sync-role',event => {
     syncRole=event.detail.role;
+    syncReady=event.detail.ready===true;
     $('#sharing-notice').hidden = !event.detail.shared || syncRole === 'manager';
-    if (location.hash === '#kezelo') renderManager();
+    if (location.hash === '#kezelo') render();
   });
+  document.addEventListener('leila:student-state',event=>{studentState=validate({...fresh(),...event.detail.data});if(location.hash==='#kezelo')renderManager();});
   document.addEventListener('leila:stats',event => {managerStats=Array.isArray(event.detail.days)?event.detail.days:[];if(location.hash==='#kezelo')renderManager();});
   document.addEventListener('leila:sync-reset',()=>{const preferences={theme:state.theme,motion:state.motion,sound:state.sound,vibration:state.vibration};state={...fresh(),...preferences};managerStats=[];clearTimeout(saveTimer);save(true);render();});
   document.addEventListener('leila:sync-apply',event => {
     const incoming = event.detail.data;
     const allowed = Object.fromEntries(['step','done','mistakes','drafts','thesis','oralPhase','order'].map(key => [key,incoming[key]]));
-    const previous = JSON.stringify({step:state.step,done:state.done,mistakes:state.mistakes,drafts:state.drafts,thesis:state.thesis,oralPhase:state.oralPhase,order:state.order});
-    if (JSON.stringify(allowed) === previous) return;
+    const previous = {step:state.step,done:state.done,mistakes:state.mistakes,drafts:state.drafts,thesis:state.thesis,oralPhase:state.oralPhase,order:state.order};
+    if (stable(allowed) === stable(previous)) return;
     state = validate({...state,...allowed}); clearTimeout(saveTimer); save(true); render();
   });
   window.addEventListener('pagehide',() => { clearTimeout(saveTimer); save(); });
