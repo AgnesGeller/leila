@@ -14,7 +14,7 @@ const server = http.createServer(async (req,res) => {
     if (!file.startsWith(root+path.sep)) throw Error('path');
     res.setHeader('Content-Type',types[path.extname(file)] || 'application/octet-stream');
     const content=await fs.readFile(file);
-    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v7','leila-v7-'+workerRevision):content);
+    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v8','leila-v8-'+workerRevision):content);
   } catch { res.statusCode = 404; res.end('Not found'); }
 });
 function attachMock(context){
@@ -58,7 +58,7 @@ async function login(page,role='student'){
     assert.ok(sizes.scroll <= sizes.width,`${label}: horizontal overflow ${JSON.stringify(sizes)}`);
   }
   try {
-    await page.goto(url); await login(page); await page.locator('.notes-part').first().waitFor();
+    await page.goto(url); await login(page); await page.goto(url+'#elso-kor'); await page.locator('.notes-part').first().waitFor();
     assert.equal(await page.locator('.notes-part').count(),4);assert.ok(await page.locator('#sound').isChecked());assert.ok(await page.locator('#motion').isChecked());assert.ok(await page.locator('#vibration').isChecked());
     await page.screenshot({path:path.join(__dirname,'artifacts','mobile-start.png'),fullPage:true});
     await noOverflow('mobile start');
@@ -115,7 +115,7 @@ async function login(page,role='student'){
         await layout.route('**/functions/v1/leila-sync',route=>route.abort());
         await layout.setViewportSize({width,height:900});
         await layout.addInitScript(step => { const s=JSON.parse(localStorage.getItem('leila.v1')); s.step=step; s.done=[]; localStorage.setItem('leila.v1',JSON.stringify(s)); },step);
-        await layout.goto(url); await layout.click('#practice-mode'); await layout.locator('#exercise').waitFor(); await noOverflow(`width ${width} step ${step+1}`,layout);
+        await layout.goto(url+'#elso-kor'); await layout.click('#practice-mode'); await layout.locator('#exercise').waitFor(); await noOverflow(`width ${width} step ${step+1}`,layout);
         if (step === 9 && [320,768,1440].includes(width)) await layout.screenshot({path:path.join(__dirname,'artifacts',`layout-${width}.png`),fullPage:true});
         await layout.close();
       }
@@ -124,9 +124,9 @@ async function login(page,role='student'){
     }
     await page.goto(url); await page.setViewportSize({width:1440,height:1000});
     await page.screenshot({path:path.join(__dirname,'artifacts','desktop.png'),fullPage:true});
-    const features=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});await attachMock(features);
+    const features=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',reducedMotion:'no-preference'});await attachMock(features);
     const feature=await features.newPage();feature.on('pageerror',e=>errors.push(e.message));feature.on('dialog',d=>d.accept());
-    await feature.goto(url);await login(feature);await feature.click('#practice-mode');
+    await feature.goto(url);await login(feature);await feature.goto(url+'#elso-kor');await feature.click('#practice-mode');
     const transform=await feature.locator('.lesson').evaluate(el=>{const animation=el.getAnimations()[0];if(animation){animation.pause();animation.currentTime=180;}return getComputedStyle(el).transform;});assert.match(transform,/matrix3d/);
     await feature.click('#settings-toggle');await feature.uncheck('#motion');await feature.uncheck('#sound');await feature.uncheck('#vibration');await feature.check('#dark-mode');
     assert.equal(await feature.locator('html').getAttribute('data-theme'),'dark');
@@ -138,7 +138,7 @@ async function login(page,role='student'){
     await feature.click('#nav-thesis');await feature.locator('.thesis-chapter').first().locator('summary').click();await feature.fill('#note-0-0','Frissítésen át megőrzött jegyzet.');
     await feature.evaluate(async()=>{await navigator.serviceWorker.ready;});workerRevision='refresh-test';
     await Promise.all([feature.waitForNavigation(),feature.click('#refresh-app')]);await feature.locator('.thesis-chapter').first().locator('summary').click();assert.match(await feature.inputValue('#note-0-0'),/megőrzött/);
-    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v7-refresh-test')));
+    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v8-refresh-test')));
     await features.setOffline(true);await feature.click('#refresh-app');await feature.locator('#close-refresh').waitFor();assert.match(await feature.locator('#refresh-title').innerText(),/nem sikerült/);await feature.click('#close-refresh');await features.setOffline(false);
     await feature.click('#install-app');await feature.locator('#install-dialog').waitFor();await feature.click('#close-install');assert.ok(await feature.locator('#install-app').isVisible());
     await feature.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.defineProperties(event,{prompt:{value:async()=>{}},userChoice:{value:Promise.resolve({outcome:'dismissed'})}});dispatchEvent(event);});
@@ -149,7 +149,9 @@ async function login(page,role='student'){
     await features.close();
     const teachers=await browser.newContext({viewport:{width:320,height:900},reducedMotion:'reduce'});await attachMock(teachers);const teacher=await teachers.newPage();teacher.on('pageerror',e=>errors.push(e.message));
     await teacher.goto(url);await login(teacher,'manager');await teacher.locator('.stats-table').first().waitFor();assert.ok(await teacher.locator('#manager-link').isVisible());await noOverflow('teacher 320px',teacher);await teacher.screenshot({path:path.join(__dirname,'artifacts','teacher-mobile.png'),fullPage:true});
-    await teacher.click('#nav-topics');await teacher.locator('.notes-part').first().waitFor();await teacher.click('#practice-mode');await teacher.locator('#exercise button[type=submit]').click();
+    await teacher.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.defineProperty(event,'prompt',{value:async()=>{throw Error('Native install unavailable in test');}});dispatchEvent(event);});
+    const shortcutPromise=teacher.waitForEvent('download');await teacher.click('#install-app');const shortcut=await shortcutPromise;assert.equal(shortcut.suggestedFilename(),'LEILA.html');assert.match(await fs.readFile(await shortcut.path(),'utf8'),/http-equiv="refresh"/);assert.equal(await teacher.locator('#install-dialog').isVisible(),false);
+    await teacher.goto(url+'#elso-kor');await teacher.locator('.notes-part').first().waitFor();await teacher.click('#practice-mode');await teacher.locator('#exercise button[type=submit]').click();
     await teacher.waitForFunction(()=>JSON.parse(localStorage.getItem('leila.sync.v1')).dirty===false);assert.match(await teacher.locator('.step-type').innerText(),/02/);
     await teacher.selectOption('#radio','audio');await teacher.selectOption('#tv','av');await teacher.selectOption('#podcast','ondemand');await teacher.locator('#exercise button[type=submit]').click();
     await teacher.waitForFunction(()=>JSON.parse(localStorage.getItem('leila.sync.v1')).dirty===false);assert.ok(await teacher.locator('#next-step').isVisible());

@@ -166,6 +166,8 @@ begin
   select a.* into v_account from public.leila_accounts a join public.leila_devices d on d.account_id=a.id where d.id=p_device_id;
   if p_action='write' then
     select * into v_space from public.leila_spaces where id=v_space_id for update;
+    -- A korábbi kliens által nem ismert tételhaladást nem töröljük.
+    p_data := (case when v_role='manager' then v_account.practice_snapshot else v_space.snapshot end) || p_data;
     if p_revision is distinct from v_space.revision and (v_role<>'manager' or p_data->'thesis' is distinct from v_space.snapshot->'thesis') then
       return jsonb_build_object('conflict',true,'role',v_role,'shared',true,'revision',v_space.revision,'data',case when v_role='manager' then jsonb_set(v_account.practice_snapshot,'{thesis}',v_space.snapshot->'thesis') else v_space.snapshot end,'student_data',case when v_role='manager' then v_space.snapshot else null end);
     end if;

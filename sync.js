@@ -25,7 +25,7 @@
     if(error.message==='rate_limit')return 'Most túl sok kérés érkezett. Kicsit később próbáld újra.';
     return 'Most nem sikerült kapcsolódni. Ellenőrizd az internetkapcsolatot. A helyi mentést tovább használhatod.';
   }
-  function meaningful(data){return data.step>0||data.done?.length>0||Object.keys(data.drafts||{}).length>0||Object.values(data.thesis||{}).some(e=>e.done||e.note);}
+  function meaningful(data){return data.step>0||data.done?.length>0||Object.keys(data.drafts||{}).length>0||Object.values(data.thesis||{}).some(e=>e.done||e.note)||Object.values(data.courses||{}).some(parts=>Object.values(parts).some(e=>e.step>0||e.cycles>0||e.draft||e.lastAnswer));}
   function showConflict(remote){
     conflict={remote,local:snapshot()};$('#sync-conflict').hidden=false;$('#sync-alert').hidden=false;
     status('Két eltérő mentés vár egyeztetésre. A Beállításokban válaszd ki, melyikkel folytasd.');
@@ -44,7 +44,7 @@
       session.role=result.role;session.shared=true;session.revision=result.revision;announce();
       if(result.conflict){session.dirty=true;persist();showConflict(result);return;}
       if(generation===atStart){adopt(result.data,result.student_data);session.dirty=false;}else session.dirty=true;
-      persist();status('Szinkronizálva. A haladás és a közös jegyzetek naprakészek.');
+      persist();status('Mentve. Innen bármikor folytathatod.');
       await loadStats();flushActivity();
     }catch(error){status(describe(error));if(error.message==='unauthorized'){session.ready=false;persist();announce();}}
     finally{busy=false;if(generation!==atStart&&!conflict)schedule();}

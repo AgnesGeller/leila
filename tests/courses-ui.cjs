@@ -1,0 +1,77 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const http=require('node:http');
+const path=require('node:path');
+const vm=require('node:vm');
+const {chromium}=require('playwright');
+const L=require('../learning.js');
+const root=path.resolve(__dirname,'..');
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ttf':'font/ttf','.webmanifest':'application/manifest+json'};
+const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+url.pathname.replace(/^\/leila\//,'/').replace(/\/$/,'/index.html'));if(!file.startsWith(root+path.sep))throw Error();res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');res.end(await fs.readFile(file));}catch{res.statusCode=404;res.end();}});
+(async()=>{
+ const sandbox={window:{}};vm.runInNewContext(await fs.readFile(path.join(root,'assets','material.js'),'utf8'),sandbox);const book=JSON.parse(JSON.stringify(sandbox.window.LEILA_BOOK));
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const browser=await chromium.launch({channel:'chrome',headless:true});
+ const context=await browser.newContext({viewport:{width:320,height:900},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ const errors=[];const responses=[];
+ await context.route('**/functions/v1/leila-sync',async route=>{const body=route.request().postDataJSON();await route.fulfill({json:body.action==='activity'?{ok:true}:{role:'student',shared:true,revision:body.revision+(body.action==='write'?1:0),data:body.data}});});
+ await context.addInitScript(()=>{
+  if(!localStorage.getItem('leila.v1'))localStorage.setItem('leila.v1',JSON.stringify({version:1,preferencesVersion:2,selectedTopic:2,activeParts:{},courses:{},step:0,done:[],mistakes:[],drafts:{},thesis:{},sound:false,motion:false,vibration:false,oralPhase:0,order:[2,0,3,1]}));
+  localStorage.setItem('leila.sync.v1',JSON.stringify({device:'11111111-1111-4111-8111-111111111111',key:'a'.repeat(64),ready:true,role:'student',revision:0,dirty:false}));
+ });
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.stack));page.on('response',r=>{if(r.status()>=400)responses.push(r.url()+' '+r.status());});page.on('dialog',d=>d.accept());
+ const url=`http://127.0.0.1:${server.address().port}/leila/`;
+ const submit=()=>page.locator('#course-exercise button[type=submit]').click();
+ const next=()=>page.click('#course-next');
+ async function noOverflow(label){const size=await page.evaluate(()=>({w:innerWidth,s:document.documentElement.scrollWidth}));assert.ok(size.s<=size.w,label+': '+JSON.stringify(size));}
+ async function chooseTopic(n){await page.locator('#topic-library').evaluate(el=>{el.open=true;});await page.click(`[data-topic="${n}"]`);await page.locator('#course-body h2').waitFor();}
+ async function solve(n,label,kind,round=0,help=false){
+  const topic=book[n-1],part=topic.parts.find(p=>p.label===label);
+  assert.ok(await page.locator('#course-instructions').isVisible());
+  if(kind===0||kind===2)await page.check(`input[name=course-choice][value="${label}"]`);
+  if(kind===1||kind===6)await page.fill('#course-word',L.cloze(part,round+(kind===6?1:0)).term);
+  if(kind===3){const chunks=L.chunks(part);for(let target=0;target<chunks.length;target++){let values=await page.locator('.order-list li span').allTextContents(),at=values.findIndex((text,index)=>index>=target&&text===chunks[target]);while(at>target){await page.click(`[data-course-move="${at}"][data-direction="-1"]`);at--;}}}
+  if(kind===4){await page.fill('#course-answer',part.answer);await submit();await page.check('#course-self-check');await page.click(help?'#course-self-help':'#course-self-pass');await next();return;}
+  if(kind===5)for(const select of await page.locator('[data-course-match]').all())await select.selectOption(await select.getAttribute('data-course-match'));
+  if(kind===7){await page.check('#course-oral');await submit();assert.equal(await page.locator('#course-exercise .keywords').count(),0);await page.check('#course-oral');}
+  await submit();await page.locator('#course-feedback.success').waitFor();await next();
+ }
+ try{
+  await page.goto(url);await page.locator('#course-start').waitFor({timeout:5000});assert.equal(await page.locator('[data-topic]').count(),60);assert.equal(await page.locator('[data-course-part]').count(),4);assert.equal(await page.locator('.course-material').innerText(),book[1].parts[0].text);
+  assert.equal(await page.locator('[data-course-part="a"]').innerText(),'2a');assert.equal(await page.locator('[data-course-part="d"]').innerText(),'2d');
+  await page.click('[data-question-nav="next"]');assert.match(await page.locator('.selected-part-title').innerText(),/^2b/);await page.click('[data-question-nav="previous"]');assert.match(await page.locator('.selected-part-title').innerText(),/^2a/);
+  await page.click('[data-question-nav="previous"]');assert.match(await page.locator('.selected-part-title').innerText(),/^1d/);await page.click('[data-question-nav="next"]');assert.match(await page.locator('.selected-part-title').innerText(),/^2a/);
+  const colors=[];for(const label of ['a','b','c','d']){await page.click(`[data-course-part="${label}"]`);colors.push(await page.locator('.course-sheet').evaluate(el=>getComputedStyle(el).backgroundColor));}assert.equal(new Set(colors).size,4);await page.click('[data-course-part="a"]');
+  await page.click('#settings-toggle');assert.ok(await page.locator('#settings').isVisible());assert.match(await page.locator('#settings-toggle').innerText(),/Beállítások/);assert.doesNotMatch(await page.locator('body').innerText(),/Ági|tanári nézet|tanulói nézet|is láthatja/i);
+  await page.click('#nav-thesis');assert.equal(await page.locator('#settings').isVisible(),false);await page.click('#nav-topics');await page.locator('#course-start').waitFor();
+  await page.click('#settings-toggle');await page.click('.selected-part-title');assert.equal(await page.locator('#settings').isVisible(),false);
+  const readingColor=await page.locator('.course-sheet').evaluate(el=>getComputedStyle(el).backgroundColor);
+  await page.click('#course-start');assert.notEqual(await page.locator('.course-sheet').evaluate(el=>getComputedStyle(el).backgroundColor),readingColor);assert.match(await page.locator('.practice-badge').innerText(),/Gyakorlás · 2a/);await page.check('input[name=course-choice][value="b"]');await submit();assert.ok(await page.locator('#course-feedback:not(.success)').isVisible());
+  await page.click('#notes-mode');await page.locator('#course-start').waitFor();await page.click('[data-question-nav="next"]');await page.click('[data-question-nav="previous"]');await page.click('#course-start');await solve(2,'a',0);
+  await page.fill('#course-word','téves');await submit();assert.ok(await page.locator('#course-feedback').isVisible());await page.fill('#course-word',L.cloze(book[1].parts[0],0).term);await page.reload();await page.click('#practice-mode');assert.equal(await page.inputValue('#course-word'),L.cloze(book[1].parts[0],0).term);await solve(2,'a',1);
+  for(let kind=2;kind<8;kind++)await solve(2,'a',kind,0,kind===4);
+  await page.locator('#course-review-weak').waitFor();const finished=await page.evaluate(()=>JSON.parse(localStorage.getItem('leila.v1')).courses['2'].a);assert.equal(finished.cycles,1);assert.deepEqual(finished.weak,[0,1,4]);assert.ok(finished.dueAt-Date.now()<=15*60000);
+  await page.click('#course-review-weak');for(const kind of [0,1,4,7])await solve(2,'a',kind,1);const reviewed=await page.evaluate(()=>JSON.parse(localStorage.getItem('leila.v1')).courses['2'].a);assert.equal(reviewed.cycles,2);assert.equal(reviewed.weak.length,0);assert.equal(reviewed.successDays,1);
+  await chooseTopic(25);assert.equal(await page.locator('[data-course-part]').count(),3);assert.equal(await page.locator('[data-course-part="d"]').count(),0);await page.click('[data-course-part="c"]');await page.click('#course-start');for(let kind=0;kind<8;kind++)await solve(25,'c',kind);
+  await page.reload();await page.click('#practice-mode');await page.locator('#course-repeat').waitFor();assert.equal(await page.locator('.selected-part-title').innerText(),'25c — '+book[24].parts[2].title);
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});await context.setOffline(true);await page.reload();await page.click('#practice-mode');await page.locator('#course-repeat').waitFor();await context.setOffline(false);
+  await page.locator('#topic-library').evaluate(el=>{el.open=true;});await page.fill('#topic-search','Hofstede');assert.equal(await page.locator('[data-topic]:visible').count(),1);await page.fill('#topic-search','nincsilyenkeresesbiztosan');assert.equal(await page.locator('[data-topic]:visible').count(),0);assert.match(await page.locator('#topic-search-count').innerText(),/Nincs ilyen/);await page.fill('#topic-search','');
+  await chooseTopic(60);await page.click('#course-start');await noOverflow('60. tétel mobile');await page.screenshot({path:path.join(__dirname,'artifacts','courses-mobile.png'),fullPage:true});
+  // Every source part and every exercise type must render at the smallest supported width.
+  await page.route('**/functions/v1/leila-sync',route=>route.abort());
+  let rendered=0;
+  for(const topic of book){
+   await chooseTopic(topic.number);
+   for(const part of topic.parts){
+    await page.click(`[data-course-part="${part.label}"]`);await page.click('#practice-mode');
+    for(let kind=0;kind<8;kind++){
+     await page.evaluate(({n,label,kind})=>{const data={};document.dispatchEvent(new CustomEvent('leila:sync-read',{detail:data}));const entry={step:kind,round:0,cycles:0,weak:[],review:[],selection:{},order:[],draft:'',passed:false};data.data.courses[n]||={};data.data.courses[n][label]=entry;document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data:data.data}}));},{n:topic.number,label:part.label,kind});
+     await noOverflow(`${topic.number}${part.label} kind ${kind}`);assert.ok((await page.locator('#course-instructions').innerText()).length>40);rendered++;
+    }
+   }
+  }
+  for(const width of [375,390,768,1024,1440]){await page.setViewportSize({width,height:900});await chooseTopic(43);await page.click('#practice-mode');await noOverflow('responsive '+width);if(width===1440)await page.screenshot({path:path.join(__dirname,'artifacts','courses-desktop.png'),fullPage:true});}
+  assert.deepEqual(errors,[]);assert.deepEqual(responses,[]);
+  console.log(`PASS: complete 4-part and 3-part topic flows, wrong answers, weak-only review, oral recall, resume, offline restart, topic search, ${rendered} exercise renders at 320px, plus 375–1440px layouts.`);
+ }catch(error){const cdp=await context.newCDPSession(page);await cdp.send('Runtime.enable');const syntax=[];for(const file of ['assets/material.js','learning.js','courses.js','app.js','sync.js']){const text=await (await page.request.get(new URL(file,url).href)).text();const result=await cdp.send('Runtime.compileScript',{expression:text,sourceURL:file,persistScript:false});if(result.exceptionDetails)syntax.push({file,...result.exceptionDetails});}console.error(JSON.stringify({errors,responses,syntax,body:(await page.locator('body').innerText()).slice(0,2000)}));await page.screenshot({path:path.join(__dirname,'artifacts','courses-failure.png'),fullPage:true});throw error;}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+})().catch(error=>{console.error(error);process.exitCode=1;server.close();});

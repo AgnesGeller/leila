@@ -18,6 +18,7 @@
   <meta name="twitter:description" content="Egy kis lépés, egy biztosabb felelet. Vizsgatételek és szakdolgozati jegyzetek.">
   <meta name="twitter:image" content="https://agnesgeller.github.io/leila/assets/share.png">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="alternate icon" type="image/x-icon" href="assets/favicon.ico">
   <link rel="apple-touch-icon" href="assets/icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script src="appearance.js"></script>
@@ -25,6 +26,8 @@
   <link rel="stylesheet" href="styles.css">
   <script defer src="assets/material.js"></script>
   <script defer src="assets/thesis.js"></script>
+  <script defer src="learning.js"></script>
+  <script defer src="courses.js"></script>
   <script defer src="app.js"></script>
   <script defer src="controls.js"></script>
   <script defer src="sync.js"></script>
@@ -39,12 +42,12 @@
     <button class="utility-button" id="refresh-app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M19 11a7 7 0 0 0-12-5L4 9m16 6-3 3A7 7 0 0 1 5 13"/></svg><span>Frissítés</span></button>
     <button class="utility-button" id="install-app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Telepítés</span></button>
   <button class="utility-button" id="logout" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m4-13 5 5-5 5M8 12h11"/></svg><span>Kilépés</span></button></div></nav>
-      <button class="icon-button" id="settings-toggle" aria-label="Beállítások megnyitása" aria-expanded="false" aria-controls="settings">☷</button>
+      <button class="utility-button settings-button" id="settings-toggle" aria-label="Beállítások megnyitása" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.8 3-2.7 1.6-3 .2v5l3 .2L8.2 15l.8 3h6l.8-3 2.7-1.6 3-.2v-5l-3-.2L15.8 6 15 3Z"/><circle cx="12" cy="10.5" r="3"/></svg><span>Beállítások</span></button>
     </div>
   </header>
   <section id="settings" class="settings container-xxl" aria-label="Beállítások" hidden>
     <div class="settings-inner">
-      <h2>Ahogy neked jó</h2>
+      <div class="settings-heading"><h2>Ahogy neked jó</h2><button class="text-button" id="settings-close">Bezárás ×</button></div>
       <label class="switch-row"><input type="checkbox" id="dark-mode"> Sötét mód, világos betűkkel</label>
       <label class="switch-row"><input type="checkbox" id="motion"> Finom térbeli mozgások</label>
       <p class="small">Ha a készülékeden csökkentett mozgást állítottál be, azt mindig figyelembe vesszük.</p>
@@ -53,16 +56,15 @@
       <p class="small">A haladásodat és a jegyzeteidet helyben is mentjük. Készíthetsz külön fájlmentést; ezt később vissza is töltheted.</p>
       <div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-leila" id="export">Mentés fájlba</button><label class="btn btn-outline-leila mb-0">Mentés betöltése<input class="visually-hidden" id="import" type="file" accept="application/json,.json"></label></div>
       <section class="sync-settings" aria-labelledby="sync-heading">
-        <h3 id="sync-heading">Közös használat</h3>
+        <h3 id="sync-heading">Mentés és hozzáférés</h3>
         <p class="small" id="sync-status" role="status">A szinkron előkészítése…</p>
-        <p class="small">A haladás és a szakdolgozati jegyzetek a kapcsolt eszközökön automatikusan megjelennek. A hang és a megjelenés ezen az eszközön marad.</p>
+        <p class="small">A változtatásaid automatikusan mentődnek. A hangot és a megjelenést ezen az eszközön állíthatod be.</p>
         <p id="account-name"></p>
         <div id="sync-conflict" class="feedback" hidden><p>Két eszközön eltérő változás történt. Válaszd ki, melyikkel folytassuk. Előtte mindkét változatot elmentheted.</p><div class="actions"><button class="btn btn-outline-leila" id="backup-local">Itteni változat mentése</button><button class="btn btn-outline-leila" id="backup-remote">Másik változat mentése</button></div><div class="actions"><button class="btn btn-leila" id="use-local">Az ittenivel folytatom</button><button class="btn btn-outline-leila" id="use-remote">A másikkal folytatom</button></div></div>
       </section>
     </div>
   </section>
   <div id="storage-status" class="notice" role="status" hidden></div>
-  <div id="sharing-notice" class="sharing-notice" hidden>A haladásodat, a közös jegyzeteidet és az aktív tanulási idődet Ági is láthatja. A háttérben nyitva hagyott lap idejét nem számoljuk.</div>
   <button id="sync-alert" class="notice sync-alert" hidden>Két mentés eltér. Megnyitom az egyeztetést.</button>
   <section id="auth-section" class="auth-section container-xxl" aria-labelledby="login-title">
     <p class="eyebrow">A közös tanulószigetünk</p><h1 id="login-title">Jó, hogy itt vagy.</h1><p>Az első belépés után ez az eszköz megjegyzi a hozzáférésedet.</p>
@@ -74,9 +76,7 @@
 
   <dialog id="install-dialog" aria-labelledby="install-title">
     <h2 id="install-title">LEILA a kezdőképernyődön</h2>
-    <p>Saját ikonnal, egy érintésre is megnyithatod a tanulószigetedet.</p>
     <div id="install-instructions"></div>
-    <p class="small">Az első teljes betöltéshez internetkapcsolat kell. Telepítéskor a meglévő haladásod ebben a böngészőben megmarad.</p>
     <button class="btn btn-leila" id="close-install">Értem</button>
   </dialog>
   <dialog id="refresh-dialog" aria-labelledby="refresh-title">

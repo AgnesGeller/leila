@@ -18,13 +18,13 @@ A böngésző a sikeres belépés után véletlenszerű, visszavonható eszközh
 
 ## Tananyag és gyakorlás
 
-A Tételek nézet mindig a tananyaggal indul. Az 1. tétel a–d részei teljes szöveggel, kulcsszavakkal és példákkal olvashatók. A „Jöhet a gyakorlás” gomb indítja a 14 lépéses tanulási kört. Minden feladat előtt külön „Mit csinálj?” útmutató magyarázza el a válaszadás módját és a következő gomb használatát. A rövid ráhangoló magyarázat után egyetlen gomb indítja a párosítást; nincs külön sikerüzeneten átvezető lépés. Később a mentett lépésnél lehet folytatni.
+A teljes gyűjtemény 60 tételt és 210 önálló részkérdést tartalmaz. Az eredeti számozás és a tényleges a–c vagy a–d jelölés megmarad; a felület teljes azonosítókat használ, például 1a, 1b, 12c. A kereshető tételválasztóval és az előző/következő nyilakkal bármelyik rész szabadon olvasható, feladatteljesítés nélkül. A Tételek menü olvasásra vált; a gyakorlás külön, saját döntéssel indítható. Az a–d részek négy következetes pasztellszínt, a gyakorlás külön aranysárga felületet kapott.
 
-Párosítás, többválaszos feladat, szövegbevitel, hibajavítás, sorrendezés, képes párosítás, vegyes ismétlés, saját példa és két szakaszos szóbeli felelet váltja egymást. A nyitott és szóbeli válaszok önellenőrzéssel zárulnak; nincs automatikus szövegértékelés vagy hangrögzítés. Egy lezárt kör önmagában nem jelent bizonyított tartós tudást.
+Minden részkérdéshez nyolc lépés tartozik: magyarázat felismerése, szókiegészítés, példaválasztás, mondatépítés, saját válasz, kulcsszópárosítás, késleltetett visszahívás és két szakaszos szóbeli felelet. A párosítás az adott részkérdés saját szavait használja. Minden feladat előtt külön „Mit csinálj?” útmutató jelenik meg. A nyitott és szóbeli válaszok önellenőrzéssel zárulnak; nincs automatikus szövegértékelés vagy hangrögzítés. A bizonytalan feladattípusok külön rövid körben ismételhetők. A későbbi körök más szókiegészítéseket és válaszsorrendet adnak; az ismétlés javasolt ideje segítségigénynél 15 perc, önálló köröknél fokozatosan 1, 3, 7, majd 14 nap. Egy napon belüli ismétlések nem számítanak több önálló tanulási napnak. Egy lezárt kör önmagában nem jelent bizonyított tartós tudást. Az eredeti 14 lépéses vegyes kör kompatibilitási útvonala `#elso-kor`; az ottani régi haladást megőrizzük.
 
 A Szakdolgozat rész a megadott, 40 oldalra tervezett tartalomjegyzéket, saját jegyzeteket és készültségjelöléseket tartalmazza. A még meg nem írt dolgozathoz nincsenek kitalált eredmények.
 
-Források: a rendelkezésre bocsátott `reviewed_book.json` első tétele az `assets/material.js` fájlban, valamint a `Tartalomjegyzék.docx` szerkezete az `assets/thesis.js` fájlban.
+Források: a rendelkezésre bocsátott teljes `reviewed_book.json` az `assets/material.js` fájlban, valamint a `Tartalomjegyzék.docx` szerkezete az `assets/thesis.js` fájlban. A tananyag gépi összehasonlítással változatlanul egyezik az eredetivel. Újraimportálás: `node scripts/import-material.cjs` után argumentumként a forrásfájl elérési útja.
 
 ## Tanári oldal és használati idő
 
@@ -32,7 +32,7 @@ Források: a rendelkezésre bocsátott `reviewed_book.json` első tétele az `as
 
 Csak a látható, fókuszban lévő tanulói lap aktív idejét számoljuk. Egy perc művelet nélküli idő után a mérés szünetel. Az ugyanabban a böngészőben nyitott lapok időmérését rövid helyi foglalás hangolja össze. Ági nézete nem növeli Leila használati idejét, és nem írhatja át a szerveren Leila előrehaladását. Ági saját gyakorlása külön, a saját fiókjában mentődik; a háttérszinkron nem állítja vissza Leila állapotára. A tanári összesítő mindig Leila külön haladását mutatja. A közös szakdolgozati jegyzetek mindkét hozzáféréssel szerkeszthetők. Leila felületén nincs tanári vagy tanulói nézetváltó felirat.
 
-Leila számára jól látható a haladás, a jegyzetek és az aktív idő megosztásáról szóló tájékoztatás. Arról nincs megtekintési értesítés vagy jelenlétjelzés, hogy Ági mikor ellenőrzi a tanári oldalt. A mérés előtti használatot nem becsüljük meg. Az események legfeljebb 180 napig maradnak meg, a statisztika az utolsó 90 napból kérhető le.
+A résztvevők a közös használatról külön egyeztetnek; Leila felületén nincs Ágira, megtekintésre vagy megfigyelésre emlékeztető sáv és jelenlétjelzés. A mérés előtti használatot nem becsüljük meg. Az események legfeljebb 180 napig maradnak meg, a statisztika az utolsó 90 napból kérhető le. A tanári összesítő az összes tétel gyakorolt részeit és utolsó saját válaszait is megmutatja.
 
 ## Szinkron és biztonság
 
@@ -40,7 +40,7 @@ A KAP Supabase-projektben kizárólag új `leila_` táblák, saját `leila_sync_
 
 A táblákon RLS működik, a nyilvános és bejelentkezett általános API-szerepeknek nincs közvetlen hozzáférésük. A művelet csak szolgáltatásoldalról hívható; minden adatlekérés és módosítás ellenőrzi a külön eszközazonosítót és a titkos hozzáférési kulcsot. A szolgáltatási kulcs kizárólag a szerver környezeti változójából érhető el. Nem kerül frontendbe vagy Gitbe. A PIN-ek inicializálása külön, védett adminisztrátori művelet; a sémafájl nem tartalmaz fiókjelszavakat vagy hashértékeket.
 
-A haladás és jegyzetek automatikusan szinkronizálódnak; a hang, rezgés és megjelenés eszközönként külön marad. A változtatások rövid késleltetés után feltöltődnek, a látható lapok 10 másodpercenként ellenőrzik a közös állapotot. Kapcsolat nélkül a helyi mentés használható; az időmérési események később, egyedi azonosítóval töltődnek fel, ismételt kérésnél sem számítanak kétszer.
+A haladás és jegyzetek automatikusan szinkronizálódnak; a hang, rezgés, megjelenés és kiválasztott olvasási hely eszközönként külön marad. A részkérdésenkénti haladást a `courses` mező őrzi. Régebbi kliensből érkező mentés sem törli az általa nem ismert új mezőket. A változtatások rövid késleltetés után feltöltődnek, a látható lapok 10 másodpercenként ellenőrzik a közös állapotot. Kapcsolat nélkül a helyi mentés használható; az időmérési események később, egyedi azonosítóval töltődnek fel, ismételt kérésnél sem számítanak kétszer.
 
 Párhuzamos módosításnál verzióellenőrzés akadályozza meg a csendes felülírást. Eltérő mentéseknél a Beállításokban mindkét változat fájlba menthető, majd kiválasztható a folytatáshoz használt változat. A böngészőadatok törlése a még fel nem töltött helyi változtatásokat elveszítheti. Fontos jegyzetekről a Mentés fájlba gombbal külön biztonsági másolat készíthető.
 
@@ -58,13 +58,17 @@ Rövid perspektivikus lapváltások, térben forduló szívecskék, finoman mozd
 
 A **Frissítés** mindig a görgetéskor is látható felső menüben van. Ugyanitt található a belépés után látható **Kilépés** gomb. Mentési kísérlet után a frissítés hálózaton ellenőrzi a változatot, visszajelzést ad és újratölti az oldalt. Hálózati hibánál visszaenged a megnyitott alkalmazásba. A frissítés nem törli a belépést vagy a helyi adatokat.
 
-A **Telepítés** gomb szintén a felső menüben van. Támogatott böngészőben a telepítési ablakot nyitja meg; egyébként az eszközhöz illő útmutatót mutatja. iPhone-on és iPaden a Safari megosztási menüjében a Főképernyőhöz adás használható. A gomb igazolt telepítési esemény vagy önálló alkalmazásablakban történő megnyitás után eltűnik. Az útmutató megnyitását és az elutasítást nem tekintjük telepítésnek. A böngészők a későbbi eltávolítást nem mindenhol jelzik.
+A **Telepítés** gomb szintén a felső menüben van, és elérhető natív telepítési lehetőségnél a böngésző telepítőablakát nyitja meg. Ha PC-n nincs ilyen lehetőség, a gomb neve **Letöltés**, és kattintásra `LEILA.html` indítóoldalt tölt le; ez megnyitáskor az alkalmazáshoz irányít. Az indítóoldal nem natív telepítő. A böngésző telepítési jóváhagyását nem kerüljük meg. iPhone-on és iPaden rövid Safari-útmutató jelenik meg. A gomb igazolt telepítési esemény vagy önálló alkalmazásablakban történő megnyitás után eltűnik. Egy indítófájl letöltését és egy telepítési ajánlat elutasítását nem tekintjük telepítésnek. A böngészők a későbbi eltávolítást nem mindenhol jelzik.
+
+A **Beállítások** felirat mellett fogaskerék ikon van. A panel más menüpontra váltáskor, kívülre kattintva, Escape-pel vagy a Bezárás gombbal bezáródik.
 
 Az offline gyorsítótár verziója a `sw.js` `CACHE` értéke; kiadáskor növelendő. Új változat csak sikeres előkészítés után aktiválódik. Online a hálózati változatot kérjük, offline a gyorsítótárat használjuk. Ha az első kiadás régi gyorsítótára miatt még nem látható a műveletsáv, egyszer `Ctrl+F5`-tel érdemes újratölteni. A helyi tárhelyet ne töröld a jegyzetek miatt.
 
 ## Ellenőrzés és képfájlok
 
 `node tests/smoke.cjs`: Playwright és helyi Chrome használatával a teljes 14 lépés, mentés, folytatás, offline újranyitás, témák, mozgás, telepítési események, frissítés, tanári nézet, valamint 320–1440 pixeles szélességek ellenőrzése. A felületi teszt szimulált végponttal dolgozik.
+
+`node tests/material.cjs` és opcionálisan utána a forrásfájl elérési útja: mind a 210 részkérdés, az 1680 feladatlépés és több körváltozat ellenőrzése, pontos forrásegyezés, egyértelmű válaszok és ismétlési ütemezés. `node tests/courses-ui.cjs`: teljes önálló körök, hibajavítás, célzott ismétlés, szóbeli felidézés, szabad oda-vissza olvasás, színek, keresés, beállításpanel bezáródása, offline újranyitás és mind az 1680 feladatnézet megjelenítése 320 pixeles mobilméreten, további reszponzív ellenőrzéssel 1440 pixelig.
 
 `node tests/api.cjs`: a valódi végpont ellenőrzése kizárólag elkülönített tesztfiókokkal. A hozzáférést a `LEILA_TEST_EMAIL`, `LEILA_TEST_MANAGER_PIN` és `LEILA_TEST_STUDENT_PIN` környezeti változó adja; valódi felhasználói adatokat nem szabad tesztcélra átírni. A teszt ellenőrzi a jogosultságokat, a hibás kulcsot, a szinkront, verzióütközést, időmérési események ismétlésbiztosságát és a kijelentkezés utáni hozzáférés-visszavonást.
 
