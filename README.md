@@ -12,7 +12,7 @@ A megosztási metaadatok a fenti publikus címre mutatnak. Költözéskor az `in
 
 ## Belépés és nézetek
 
-Az első belépéskor név, e-mail-cím és hatjegyű PIN szükséges. Ági hozzáférése tanári és tanulói nézetet is ad; Leiláé tanulói nézetet. A PIN-ek nincsenek a kódban vagy a Gitben: a szerver bcrypt-hasheket tárol. Öt hibás próbálkozás után a fiók belépése 15 percre zárolódik, és további szerveroldali kéréskorlátozás is működik.
+Az első belépéskor névválasztás és hatjegyű PIN szükséges. Az e-mail-cím csak szerveroldali fiókadat, a felületen nem jelenik meg. Ági hozzáférése tanári és tanulói nézetet is ad; Leiláé tanulói nézetet. A PIN-ek nincsenek a kódban vagy a Gitben: a szerver bcrypt-hasheket tárol. Öt hibás próbálkozás után a fiók belépése 15 percre zárolódik, és további szerveroldali kéréskorlátozás is működik.
 
 A böngésző a sikeres belépés után véletlenszerű, visszavonható eszközhozzáférést jegyez meg, nem a PIN-t. Ugyanebben a böngészőben később nem szükséges újra belépni. Kijelentkezés vagy a böngészőadatok törlése után új belépés szükséges. A telepített alkalmazás tárhelykezelése böngészőfüggő; az operációs rendszer által külön kezelt tárhely új belépést igényelhet.
 

@@ -55,10 +55,12 @@ create table public.leila_accounts (
  display_name text not null,
  email text not null,
  pin_hash text not null check(length(pin_hash)=60),
+ is_primary boolean not null default false,
  failed_attempts integer not null default 0,
  locked_until timestamptz,
  unique(email,role)
 );
+create unique index leila_primary_account_role_idx on public.leila_accounts(role) where is_primary;
 create index leila_accounts_space_idx on public.leila_accounts(space_id);
 alter table public.leila_accounts enable row level security;
 revoke all on public.leila_accounts from public,anon,authenticated;
@@ -112,7 +114,7 @@ begin
     or jsonb_typeof(p_data->'done') is distinct from 'array'
   ) then return jsonb_build_object('error','invalid_data'); end if;
   if p_action='login' then
-    select * into v_account from public.leila_accounts where email=lower(trim(coalesce(p_data->>'email',''))) and role=p_role for update;
+    select * into v_account from public.leila_accounts where role=p_role and (case when nullif(trim(p_data->>'email'),'') is null then is_primary else email=lower(trim(p_data->>'email')) end) for update;
     if not found or v_account.locked_until>now() then return jsonb_build_object('error','invalid_login'); end if;
     if coalesce(p_data->>'pin','') !~ '^[0-9]{6}$' or extensions.crypt(p_data->>'pin',v_account.pin_hash) is distinct from v_account.pin_hash then
       update public.leila_accounts set failed_attempts=failed_attempts+1,locked_until=case when failed_attempts+1>=5 then now()+interval '15 minutes' else null end where id=v_account.id;

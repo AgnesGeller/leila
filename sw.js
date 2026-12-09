@@ -1,4 +1,4 @@
-const CACHE = 'leila-v5';
+const CACHE = 'leila-v6';
 const FILES = ['./','./index.html','./styles.css','./appearance.js','./app.js','./controls.js','./sync.js','./activity.js','./assets/material.js','./assets/thesis.js','./assets/favicon.svg','./assets/icon.png','./assets/icon-192.png','./assets/share.png','./manifest.webmanifest','./vendor/bootstrap.min.css'];
 const knownFiles = new Set(FILES.map(file => new URL(file,self.location.href).pathname));
 self.addEventListener('install',event => {

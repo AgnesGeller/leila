@@ -14,7 +14,7 @@ const server = http.createServer(async (req,res) => {
     if (!file.startsWith(root+path.sep)) throw Error('path');
     res.setHeader('Content-Type',types[path.extname(file)] || 'application/octet-stream');
     const content=await fs.readFile(file);
-    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v5','leila-v5-'+workerRevision):content);
+    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v6','leila-v6-'+workerRevision):content);
   } catch { res.statusCode = 404; res.end('Not found'); }
 });
 function attachMock(context){
@@ -137,7 +137,7 @@ async function login(page,role='student'){
     await feature.click('#nav-thesis');await feature.locator('.thesis-chapter').first().locator('summary').click();await feature.fill('#note-0-0','Frissítésen át megőrzött jegyzet.');
     await feature.evaluate(async()=>{await navigator.serviceWorker.ready;});workerRevision='refresh-test';
     await Promise.all([feature.waitForNavigation(),feature.click('#refresh-app')]);await feature.locator('.thesis-chapter').first().locator('summary').click();assert.match(await feature.inputValue('#note-0-0'),/megőrzött/);
-    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v5-refresh-test')));
+    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v6-refresh-test')));
     await features.setOffline(true);await feature.click('#refresh-app');await feature.locator('#close-refresh').waitFor();assert.match(await feature.locator('#refresh-title').innerText(),/nem sikerült/);await feature.click('#close-refresh');await features.setOffline(false);
     await feature.click('#install-app');await feature.locator('#install-dialog').waitFor();await feature.click('#close-install');assert.ok(await feature.locator('#install-app').isVisible());
     await feature.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.defineProperties(event,{prompt:{value:async()=>{}},userChoice:{value:Promise.resolve({outcome:'dismissed'})}});dispatchEvent(event);});

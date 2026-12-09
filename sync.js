@@ -20,7 +20,7 @@
     const value=await response.json();if(!response.ok||value.error)throw Error(value.error||'network');return value;
   }
   function describe(error){
-    if(error.message==='invalid_login')return 'A belépési adatok nem megfelelőek, vagy átmenetileg zároltuk a belépést. Ellenőrizd a nevet, az e-mail-címet és a PIN-t. Több hibás próbálkozás után várj 15 percet.';
+    if(error.message==='invalid_login')return 'A belépési adatok nem megfelelőek, vagy átmenetileg zároltuk a belépést. Ellenőrizd a kiválasztott nevet és a PIN-t. Több hibás próbálkozás után várj 15 percet.';
     if(error.message==='unauthorized')return 'Ez a hozzáférés már nem érvényes. Lépj be újra a PIN-nel.';
     if(error.message==='rate_limit')return 'Most túl sok kérés érkezett. Kicsit később próbáld újra.';
     return 'Most nem sikerült kapcsolódni. Ellenőrizd az internetkapcsolatot. A helyi mentést tovább használhatod.';
@@ -55,12 +55,12 @@
     session.dirty=true;generation++;try{persist();schedule();}catch{status('A szinkronhoz engedélyezd a böngésző helyi tárhelyét.');}
   });
   $('#login-form').onsubmit=async event=>{
-    event.preventDefault();const button=$('#login-button'),pin=$('#login-pin').value,email=$('#login-email').value.trim(),role=$('#login-role').value;
-    if(!/^[0-9]{6}$/.test(pin)||!email.includes('@')){$('#login-status').textContent='Add meg az e-mail-címet és a hatjegyű PIN-t.';return;}
+    event.preventDefault();const button=$('#login-button'),pin=$('#login-pin').value,role=$('#login-role').value;
+    if(!/^[0-9]{6}$/.test(pin)){$('#login-status').textContent='Add meg a hatjegyű PIN-t.';return;}
     button.disabled=true;$('#login-status').textContent='Kapcsolódunk a tanulószigetedhez…';session=newSession();
     try{
       localStorage.setItem('leila.storage-test','ok');localStorage.removeItem('leila.storage-test');
-      const local=snapshot(),result=await request('login',{data:{email,pin},role});
+      const local=snapshot(),result=await request('login',{data:{pin},role});
       Object.assign(session,{ready:true,role:result.role,revision:result.revision});
       $('#login-pin').value='';$('#login-status').textContent='';
       if(result.role==='student'&&!meaningful(result.data)&&meaningful(local)){session.dirty=true;lastLocal=JSON.stringify(local);}else adopt(result.data);
