@@ -1,6 +1,9 @@
 (() => {
   'use strict';
   const $ = selector => document.querySelector(selector);
+  const header=document.querySelector('.topbar');
+  const measureHeader=()=>document.documentElement.style.setProperty('--topbar-height',header.getBoundingClientRect().height+'px');
+  measureHeader();if('ResizeObserver' in window)new ResizeObserver(measureHeader).observe(header);else window.addEventListener('resize',measureHeader);
   const installedKey='leila.installed.v2';
   const manifestURL=new URL($('link[rel="manifest"]').getAttribute('href'),document.baseURI);
   const appId=new URL('./',manifestURL).href;

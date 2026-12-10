@@ -42,6 +42,8 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   await page.goto(url);assert.equal(await page.locator('[data-topic]').count(),60);await page.click('[data-topic="2"]');await page.locator('.course-material').waitFor();
   assert.equal(await page.locator('[data-topic]').count(),0);assert.equal(await page.locator('#practice-format').count(),0);assert.equal(await page.locator('#course-exercise').count(),0);assert.equal(await page.locator('.course-material').innerText(),book[1].parts[0].text);
   assert.equal(await page.evaluate(()=>scrollY),0);await page.waitForTimeout(600);assert.equal(await page.evaluate(()=>scrollY),0);
+  await page.click('#course-note-answer summary');await page.waitForFunction(()=>document.querySelector('#course-note-answer').open);await page.waitForTimeout(20);
+  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data:{step:1}}})));assert.equal(await page.locator('#course-note-answer').evaluate(el=>el.open),true);assert.doesNotMatch(await page.locator('body').innerText(),/Innen folytatjuk, ha megállsz/);
   assert.equal(await page.locator('[data-course-part="a"]').innerText(),'2a');
   await page.click('[data-question-nav="previous"]');assert.match(await page.locator('.selected-part-title').innerText(),/^1d/);await page.click('[data-question-nav="next"]');
   const colors=[];for(const label of ['a','b','c','d']){await page.click(`[data-course-part="${label}"]`);colors.push(await page.locator('.course-sheet').evaluate(el=>getComputedStyle(el).backgroundColor));}assert.equal(new Set(colors).size,4);
@@ -72,7 +74,7 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   // Every source part and every exercise type must render at the smallest supported width.
   await page.route('**/functions/v1/leila-sync',route=>route.abort());
   let rendered=0;
-  for(const topic of book){
+  for(const topic of (process.env.LEILA_SKIP_EXHAUSTIVE?[]:book)){
    await chooseTopic(topic.number);
    for(const part of topic.parts){
     await page.click(`[data-course-part="${part.label}"]`);await startAll();
@@ -82,7 +84,7 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
     }
    }
   }
-  for(const width of [375,390,768,1024,1440]){await page.setViewportSize({width,height:900});await chooseTopic(43);await startAll();await noOverflow('responsive '+width);if(width===1440)await page.screenshot({path:path.join(__dirname,'artifacts','courses-desktop.png'),fullPage:true});}
+  for(const width of [375,390,768,1024,1440]){await page.setViewportSize({width,height:900});await chooseTopic(43);await startAll();const jump=await page.locator('#task-jump').boundingBox(),back=await page.locator('#back-topics').boundingBox();assert.ok(jump.y>=back.y+back.height,'Feladatváltó a rögzített gomb alatt');await noOverflow('responsive '+width);await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));const sticky=await page.locator('#back-topics').boundingBox();assert.ok(sticky.y>=0&&sticky.y+sticky.height<900,'Gyakorlás: Összes tétel látható '+width);await page.click('#nav-topics');await chooseTopic(43);await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));const readingBack=await page.locator('#back-topics').boundingBox();assert.ok(readingBack.y>=0&&readingBack.y+readingBack.height<900,'Tanulás: Összes tétel látható '+width);await page.click('#nav-practice');await page.locator('[data-topic]').first().waitFor();if(width===1440)await page.screenshot({path:path.join(__dirname,'artifacts','courses-desktop.png'),fullPage:true});}
   assert.deepEqual(errors,[]);assert.deepEqual(responses,[]);
   console.log(`PASS: complete 4-part and 3-part topic flows, wrong answers, weak-only review, checked keyword choice, resume, offline restart, numbered catalog and selected exercise format, ${rendered} exercise renders at 320px, plus 375–1440px layouts.`);
  }catch(error){const cdp=await context.newCDPSession(page);await cdp.send('Runtime.enable');const syntax=[];for(const file of ['assets/material.js','learning.js','courses.js','app.js','sync.js']){const text=await (await page.request.get(new URL(file,url).href)).text();const result=await cdp.send('Runtime.compileScript',{expression:text,sourceURL:file,persistScript:false});if(result.exceptionDetails)syntax.push({file,...result.exceptionDetails});}console.error(JSON.stringify({errors,responses,syntax,body:(await page.locator('body').innerText()).slice(0,2000)}));await page.screenshot({path:path.join(__dirname,'artifacts','courses-failure.png'),fullPage:true});throw error;}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

@@ -89,3 +89,7 @@ A telepítés explicit LEILA-manifest URL-t és azonosítót ad át a böngész�
 A korábbi szóbeli önellenőrzés helyén hiányzó szó kiválasztása szerepel: a program ellenőrzi a választ. A feladatváltó mind a nyolc formát felkínálja akkor is, ha induláskor csak egyet jelöltél ki. Az újonnan választott forma az aktuális körhöz kerül, a megkezdett válaszok megmaradnak. A manifest azonosítója `/leila/`; a relatív `./` értéket a Chrome az origin gyökerére oldotta fel. A teszt a Chrome ténylegesen feldolgozott `manifest.id` értékét is ellenőrzi.
 
 A háttérszinkron a bejövő mentést az aktuális adatmodellel normalizálja az összehasonlítás előtt. A gyakorlásválasztó megnyitása nem hoz létre üres haladási bejegyzést. Így egy változatlan vagy régebbi formátumú mentés beolvasása nem rajzolja újra a pipálós választót és nem törli a még el nem indított kijelölést.
+
+A tananyag ellenőrző kérdésének nyitott állapota részkérdésenként megmarad egy háttérfrissítés során is. Az ismétlődő folytatási feliratot eltávolítottuk. Feladatindításkor és feladatváltáskor a választó és az útmutató eleje a rögzített menü alá kerül, asztali kijelzőn is.
+
+Az Összes tétel gomb a menü alatt rögzítve marad olvasás és gyakorlás közben is. A rögzítés a menü tényleges magasságát követi mobilon és nagyított asztali nézetben.
