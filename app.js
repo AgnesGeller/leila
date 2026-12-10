@@ -84,9 +84,16 @@
     $('#sound').checked = state.sound; $('#vibration').checked = state.vibration;
     if (thesis) { renderThesis(); return; }
     if(location.hash!=='#elso-kor'){
-      $('#main').innerHTML=`<section class="intro"><p class="eyebrow">A te kis tanulószigeted</p><h1>Tanulj a saját ritmusodban.</h1><p>Válassz tételt, majd részkérdést. Először a tananyagot olvasd el, utána jöhet a rövid gyakorlókör.</p></section>${renderTopicChooser()}<div id="extended-course"></div>`;
-      bindTopicChooser();
-      window.LeilaCourses.mount({root:$('#extended-course'),topic:window.LEILA_BOOK[state.selectedTopic-1],state,save,celebrate,openCatalog,onOpen:openQuestion});
+      const selected=/^#tetel-(\d+)$/.exec(location.hash);
+      if(!selected){
+        $('#main').innerHTML=`<section class="intro"><h1>Melyik tétellel foglalkozol?</h1><p>Koppints egy számra. Utána választhatsz olvasást vagy gyakorlást.</p></section>${renderTopicChooser()}`;
+        bindTopicChooser();
+      }else{
+        state.selectedTopic=Math.max(1,Math.min(60,Number(selected[1])));
+        $('#main').innerHTML='<div class="catalog-back"><button class="btn btn-outline-leila" id="back-topics">← Összes tétel</button></div><div id="extended-course"></div>';
+        $('#back-topics').onclick=openCatalog;
+        window.LeilaCourses.mount({root:$('#extended-course'),topic:window.LEILA_BOOK[state.selectedTopic-1],state,save,celebrate,openCatalog,onOpen:openQuestion});
+      }
       return;
     }
     $('#main').innerHTML = `<section class="intro"><p class="eyebrow">A te kis tanulószigeted</p><h1>Tanulj a saját ritmusodban.</h1><p>Először olvasd el a tananyagot, aztán próbáld ki magad a gyakorlásban. A haladásodat megőrizzük.</p>${flower}</section>${renderTopicChooser()}
@@ -102,14 +109,14 @@
   function renderTopicChooser(){
     const practiced=window.LEILA_BOOK.reduce((sum,t)=>sum+practicedCount(state,t),0);
     const due=window.LEILA_BOOK.flatMap(t=>t.parts.map(p=>({topic:t.number,label:p.label,title:p.title,entry:state.courses[t.number]?.[p.label]}))).filter(item=>item.entry?.cycles>0&&item.entry.dueAt<=Date.now());
-    return `<details class="topic-library" id="topic-library"><summary><span>${state.selectedTopic}. tétel · Másik tételt választok</span><small>${practiced} / 210 részkérdést gyakoroltál${due.length?` · ${due.length} ismétlés esedékes`:''}</small></summary><div class="library-inner"><label class="mini-label" for="topic-search">Keress tételszámra vagy témára</label><input id="topic-search" class="form-control" type="search" autocomplete="off" maxlength="120"><p class="small mt-2" id="topic-search-count" role="status">60 tétel</p>${due.length?`<details class="due-reviews"><summary>Esedékes ismétlések (${due.length})</summary>${due.map(item=>`<button class="due-review" data-review-topic="${item.topic}" data-review-part="${item.label}">${item.topic}. tétel ${item.label}) — ${escape(item.title)}</button>`).join('')}</details>`:''}<div class="topic-list">${window.LEILA_BOOK.map(topic=>`<button class="topic-row ${topic.number===state.selectedTopic?'active':''}" data-topic="${topic.number}" ${topic.number===state.selectedTopic?'aria-current="true"':''}><span class="topic-number">${String(topic.number).padStart(2,'0')}</span><span><strong>${topic.number}. tétel</strong><span>${topic.parts.map(p=>escape(p.label+') '+p.title)).join(' · ')}</span><small>${practicedCount(state,topic)} / ${topic.parts.length} rész gyakorolva</small></span></button>`).join('')}</div></div></details>`;
+    return `<section class="topic-library" id="topic-library" aria-label="Tételválasztó"><p>${practiced} / 210 részkérdést gyakoroltál</p><div class="topic-grid">${window.LEILA_BOOK.map(topic=>`<button class="topic-tile" data-topic="${topic.number}" aria-label="${topic.number}. tétel"><strong>${topic.number}</strong><span>tétel</span></button>`).join('')}</div>${due.length?`<details class="due-reviews"><summary>Javasolt ismétlések (${due.length})</summary>${due.map(item=>`<button class="due-review" data-review-topic="${item.topic}" data-review-part="${item.label}">${item.topic}${item.label} — ${escape(item.title)}</button>`).join('')}</details>`:''}</section>`;
   }
-  function chooseTopic(number){history.replaceState(null,'',location.pathname+location.search+'#tetelek');state.selectedTopic=number;mode='notes';window.LeilaCourses.reset();save();render();const target=$('#course-body .task-instruction')||$('#course-body h2')||$('#lesson h2');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}}
+  function chooseTopic(number){history.replaceState(null,'',location.pathname+location.search+'#tetel-'+number);state.selectedTopic=number;mode='notes';window.LeilaCourses.reset();save();render();const target=$('#course-body .task-instruction')||$('#course-body h2')||$('#lesson h2');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}}
   function openQuestion(number,label){state.activeParts[number]=label;chooseTopic(number);}
-  function openCatalog(){const library=$('#topic-library');if(library){library.open=true;library.scrollIntoView({block:'start'});$('#topic-search').focus({preventScroll:true});}}
+  function openCatalog(){history.replaceState(null,'',location.pathname+location.search+'#tetelek');window.LeilaCourses.reset();render();$('#main h1')?.scrollIntoView({block:'start'});}
   function bindTopicChooser(){
     all('[data-topic]').forEach(button=>button.onclick=()=>chooseTopic(Number(button.dataset.topic)));
-    if($('#topic-search'))$('#topic-search').oninput=event=>{const query=window.LeilaLearning.normalize(event.target.value);let count=0;all('[data-topic]').forEach(button=>{const match=window.LeilaLearning.normalize(button.textContent).includes(query);button.hidden=!match;if(match)count++;});$('#topic-search-count').textContent=count?`${count} tétel található`:'Nincs ilyen tétel. Próbálj másik szót vagy tételszámot.';};
+
     all('[data-review-topic]').forEach(button=>button.onclick=()=>{const n=Number(button.dataset.reviewTopic),label=button.dataset.reviewPart,entry=state.courses[n][label];if(entry.step>=window.LeilaLearning.tasks(entry).length)window.LeilaLearning.restart(entry,entry.weak.length>0);state.activeParts[n]=label;chooseTopic(n);});
   }
   function renderCourseReport(progress){

@@ -65,6 +65,7 @@
     </div>
   </section>
   <div id="storage-status" class="notice" role="status" hidden></div>
+  <div id="install-status" class="install-status" role="status" hidden></div>
   <button id="sync-alert" class="notice sync-alert" hidden>Két mentés eltér. Megnyitom az egyeztetést.</button>
   <section id="auth-section" class="auth-section container-xxl" aria-labelledby="login-title">
     <p class="eyebrow">A közös tanulószigetünk</p><h1 id="login-title">Jó, hogy itt vagy.</h1><p>Az első belépés után ez az eszköz megjegyzi a hozzáférésedet.</p>
@@ -75,8 +76,9 @@
   <div id="hearts" aria-hidden="true"></div>
 
   <dialog id="install-dialog" aria-labelledby="install-title">
-    <h2 id="install-title">LEILA a kezdőképernyődön</h2>
+    <h2 id="install-title">LEILA telepítése</h2>
     <div id="install-instructions"></div>
+    <button class="btn btn-leila" id="install-native" hidden>Telepítés indítása</button>
     <button class="btn btn-leila" id="close-install">Értem</button>
   </dialog>
   <dialog id="refresh-dialog" aria-labelledby="refresh-title">

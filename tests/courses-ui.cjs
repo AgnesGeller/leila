@@ -24,7 +24,7 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
  const submit=()=>page.locator('#course-exercise button[type=submit]').click();
  const next=()=>page.click('#course-next');
  async function noOverflow(label){const size=await page.evaluate(()=>({w:innerWidth,s:document.documentElement.scrollWidth}));assert.ok(size.s<=size.w,label+': '+JSON.stringify(size));}
- async function chooseTopic(n){await page.locator('#topic-library').evaluate(el=>{el.open=true;});await page.click(`[data-topic="${n}"]`);await page.locator('#course-body h2').waitFor();}
+ async function chooseTopic(n){if(await page.locator('#back-topics').count())await page.click('#back-topics');await page.click(`[data-topic="${n}"]`);await page.locator('#course-body h2').waitFor();}
  async function solve(n,label,kind,round=0,help=false){
   const topic=book[n-1],part=topic.parts.find(p=>p.label===label);
   assert.ok(await page.locator('#course-instructions').isVisible());
@@ -37,13 +37,13 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   await submit();await page.locator('#course-feedback.success').waitFor();await next();
  }
  try{
-  await page.goto(url);await page.locator('#course-start').waitFor({timeout:5000});assert.equal(await page.locator('[data-topic]').count(),60);assert.equal(await page.locator('[data-course-part]').count(),4);assert.equal(await page.locator('.course-material').innerText(),book[1].parts[0].text);
+  await page.goto(url);assert.equal(await page.locator('[data-topic]').count(),60);assert.equal(await page.locator('#course-body').count(),0);await page.click('[data-topic="2"]');await page.locator('#course-start').waitFor({timeout:5000});assert.equal(await page.locator('[data-topic]').count(),0);assert.equal(await page.locator('[data-course-part]').count(),4);assert.equal(await page.locator('.course-material').innerText(),book[1].parts[0].text);
   assert.equal(await page.locator('[data-course-part="a"]').innerText(),'2a');assert.equal(await page.locator('[data-course-part="d"]').innerText(),'2d');
   await page.click('[data-question-nav="next"]');assert.match(await page.locator('.selected-part-title').innerText(),/^2b/);await page.click('[data-question-nav="previous"]');assert.match(await page.locator('.selected-part-title').innerText(),/^2a/);
   await page.click('[data-question-nav="previous"]');assert.match(await page.locator('.selected-part-title').innerText(),/^1d/);await page.click('[data-question-nav="next"]');assert.match(await page.locator('.selected-part-title').innerText(),/^2a/);
   const colors=[];for(const label of ['a','b','c','d']){await page.click(`[data-course-part="${label}"]`);colors.push(await page.locator('.course-sheet').evaluate(el=>getComputedStyle(el).backgroundColor));}assert.equal(new Set(colors).size,4);await page.click('[data-course-part="a"]');
   await page.click('#settings-toggle');assert.ok(await page.locator('#settings').isVisible());assert.match(await page.locator('#settings-toggle').innerText(),/Beállítások/);assert.doesNotMatch(await page.locator('body').innerText(),/Ági|tanári nézet|tanulói nézet|is láthatja/i);
-  await page.click('#nav-thesis');assert.equal(await page.locator('#settings').isVisible(),false);await page.click('#nav-topics');await page.locator('#course-start').waitFor();
+  await page.click('#nav-thesis');assert.equal(await page.locator('#settings').isVisible(),false);await page.click('#nav-topics');await chooseTopic(2);await page.locator('#course-start').waitFor();
   await page.click('#settings-toggle');await page.click('.selected-part-title');assert.equal(await page.locator('#settings').isVisible(),false);
   const readingColor=await page.locator('.course-sheet').evaluate(el=>getComputedStyle(el).backgroundColor);
   await page.click('#course-start');assert.notEqual(await page.locator('.course-sheet').evaluate(el=>getComputedStyle(el).backgroundColor),readingColor);assert.match(await page.locator('.practice-badge').innerText(),/Gyakorlás · 2a/);await page.check('input[name=course-choice][value="b"]');await submit();assert.ok(await page.locator('#course-feedback:not(.success)').isVisible());
@@ -55,7 +55,9 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   await chooseTopic(25);assert.equal(await page.locator('[data-course-part]').count(),3);assert.equal(await page.locator('[data-course-part="d"]').count(),0);await page.click('[data-course-part="c"]');await page.click('#course-start');for(let kind=0;kind<8;kind++)await solve(25,'c',kind);
   await page.reload();await page.click('#practice-mode');await page.locator('#course-repeat').waitFor();assert.equal(await page.locator('.selected-part-title').innerText(),'25c — '+book[24].parts[2].title);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});await context.setOffline(true);await page.reload();await page.click('#practice-mode');await page.locator('#course-repeat').waitFor();await context.setOffline(false);
-  await page.locator('#topic-library').evaluate(el=>{el.open=true;});await page.fill('#topic-search','Hofstede');assert.equal(await page.locator('[data-topic]:visible').count(),1);await page.fill('#topic-search','nincsilyenkeresesbiztosan');assert.equal(await page.locator('[data-topic]:visible').count(),0);assert.match(await page.locator('#topic-search-count').innerText(),/Nincs ilyen/);await page.fill('#topic-search','');
+  await page.click('#back-topics');assert.equal(await page.locator('[data-topic]:visible').count(),60);assert.equal(await page.locator('input[type=search]').count(),0);await noOverflow('catalog mobile');
+  await chooseTopic(10);await page.selectOption('#practice-format','1');await page.click('#course-start');await solve(10,'a',1,1);assert.equal(await page.locator('#course-repeat').count(),1);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('leila.v1')).courses['10'].a.cycles),0);
+
   await chooseTopic(60);await page.click('#course-start');await noOverflow('60. tétel mobile');await page.screenshot({path:path.join(__dirname,'artifacts','courses-mobile.png'),fullPage:true});
   // Every source part and every exercise type must render at the smallest supported width.
   await page.route('**/functions/v1/leila-sync',route=>route.abort());
@@ -72,6 +74,6 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   }
   for(const width of [375,390,768,1024,1440]){await page.setViewportSize({width,height:900});await chooseTopic(43);await page.click('#practice-mode');await noOverflow('responsive '+width);if(width===1440)await page.screenshot({path:path.join(__dirname,'artifacts','courses-desktop.png'),fullPage:true});}
   assert.deepEqual(errors,[]);assert.deepEqual(responses,[]);
-  console.log(`PASS: complete 4-part and 3-part topic flows, wrong answers, weak-only review, oral recall, resume, offline restart, topic search, ${rendered} exercise renders at 320px, plus 375–1440px layouts.`);
+  console.log(`PASS: complete 4-part and 3-part topic flows, wrong answers, weak-only review, oral recall, resume, offline restart, numbered catalog and selected exercise format, ${rendered} exercise renders at 320px, plus 375–1440px layouts.`);
  }catch(error){const cdp=await context.newCDPSession(page);await cdp.send('Runtime.enable');const syntax=[];for(const file of ['assets/material.js','learning.js','courses.js','app.js','sync.js']){const text=await (await page.request.get(new URL(file,url).href)).text();const result=await cdp.send('Runtime.compileScript',{expression:text,sourceURL:file,persistScript:false});if(result.exceptionDetails)syntax.push({file,...result.exceptionDetails});}console.error(JSON.stringify({errors,responses,syntax,body:(await page.locator('body').innerText()).slice(0,2000)}));await page.screenshot({path:path.join(__dirname,'artifacts','courses-failure.png'),fullPage:true});throw error;}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;server.close();});

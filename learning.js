@@ -42,7 +42,7 @@
   }
   function tasks(entry){return entry.review.length?entry.review:kinds.map((_,i)=>i);}
   function finish(entry,now=Date.now()){
-    entry.cycles++;if(!entry.weak.length&&(entry.successDays===0||!entry.lastCompletedAt||now-entry.lastCompletedAt>=86400000))entry.successDays++;
+    if(tasks(entry).length>1)entry.cycles++;if(!entry.weak.length&&(entry.successDays===0||!entry.lastCompletedAt||now-entry.lastCompletedAt>=86400000))entry.successDays++;
     entry.lastCompletedAt=now;entry.dueAt=now+(entry.weak.length?15*60000:[1,3,7,14][Math.min(3,Math.max(0,entry.successDays-1))]*86400000);
     entry.draft='';entry.selection={};entry.order=[];
   }
