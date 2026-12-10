@@ -14,10 +14,11 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
  const browser=await chromium.launch({channel:'chrome',headless:true});
  const context=await browser.newContext({viewport:{width:320,height:900},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  const errors=[];const responses=[];
- await context.route('**/functions/v1/leila-sync',async route=>{const body=route.request().postDataJSON();await route.fulfill({json:body.action==='activity'?{ok:true}:{role:'student',shared:true,revision:body.revision+(body.action==='write'?1:0),data:body.data}});});
+ let serverData;
+ await context.route('**/functions/v1/leila-sync',async route=>{const body=route.request().postDataJSON();if(body.action==='write'||!serverData)serverData=structuredClone(body.data);await route.fulfill({json:body.action==='activity'?{ok:true}:{role:'student',shared:true,revision:body.revision+(body.action==='write'?1:0),data:serverData}});});
  await context.addInitScript(()=>{
   if(!localStorage.getItem('leila.v1'))localStorage.setItem('leila.v1',JSON.stringify({version:1,preferencesVersion:2,selectedTopic:2,activeParts:{},courses:{},step:0,done:[],mistakes:[],drafts:{},thesis:{},sound:false,motion:false,vibration:false,oralPhase:0,order:[2,0,3,1]}));
-  localStorage.setItem('leila.sync.v1',JSON.stringify({device:'11111111-1111-4111-8111-111111111111',key:'a'.repeat(64),ready:true,role:'student',revision:0,dirty:false}));
+  if(!localStorage.getItem('leila.sync.v1'))localStorage.setItem('leila.sync.v1',JSON.stringify({device:'11111111-1111-4111-8111-111111111111',key:'a'.repeat(64),ready:true,role:'student',revision:0,dirty:false}));
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.stack));page.on('response',r=>{if(r.status()>=400)responses.push(r.url()+' '+r.status());});page.on('dialog',d=>d.accept());
  const url=`http://127.0.0.1:${server.address().port}/leila/`;
@@ -45,6 +46,11 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   await page.click('[data-question-nav="previous"]');assert.match(await page.locator('.selected-part-title').innerText(),/^1d/);await page.click('[data-question-nav="next"]');
   const colors=[];for(const label of ['a','b','c','d']){await page.click(`[data-course-part="${label}"]`);colors.push(await page.locator('.course-sheet').evaluate(el=>getComputedStyle(el).backgroundColor));}assert.equal(new Set(colors).size,4);
   await page.click('#settings-toggle');await page.click('#nav-practice');await page.locator('[data-topic]').first().waitFor();assert.equal(await page.locator('#settings').isVisible(),false);assert.equal(await page.locator('[data-topic]').count(),60);await chooseTopic(2);
+  await page.check('[name=practice-kind][value="1"]');
+  await page.evaluate(()=>{window.pickerBefore=document.querySelector('[name=practice-kind][value="1"]');document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data:{courses:{}}}}));});
+  assert.ok(await page.locator('[name=practice-kind][value="1"]').isChecked());assert.equal(await page.evaluate(()=>window.pickerBefore.isConnected),true);
+  await page.evaluate(()=>{const raw={courses:{2:{a:{step:0,round:0,cycles:0,passed:false,weak:[],review:[],draft:'',selection:{},order:[],oralPhase:0,help:0,lastAnswer:'',lastCompletedAt:0,dueAt:0,successDays:0}}}};document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data:raw}}));window.legacyRaw=raw;});
+  await page.check('[name=practice-kind][value="1"]');await page.evaluate(()=>{window.pickerBefore=document.querySelector('[name=practice-kind][value="1"]');document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data:window.legacyRaw}}));});assert.ok(await page.locator('[name=practice-kind][value="1"]').isChecked());assert.equal(await page.evaluate(()=>window.pickerBefore.isConnected),true);await page.uncheck('[name=practice-kind][value="1"]');
   assert.equal(await page.locator('.course-material').count(),0);assert.equal(await page.locator('#course-exercise').count(),0);assert.ok(await page.locator('#practice-format').isVisible());await page.click('[data-course-part="a"]');await startAll();
   assert.match(await page.locator('.practice-badge').innerText(),/Gyakorlás · 2a/);await page.locator('input[name=course-choice]:not([value="a"])').first().check();await submit();assert.ok(await page.locator('#course-feedback:not(.success)').isVisible());await solve(2,'a',0,1);
   await page.fill('#course-word',L.cloze(book[1].parts[0],1).term);await page.reload();await page.click('#course-resume');assert.equal(await page.inputValue('#course-word'),L.cloze(book[1].parts[0],1).term);await solve(2,'a',1,1);

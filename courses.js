@@ -45,7 +45,7 @@
     $('#course-body').innerHTML=`<div class="task-instruction"><strong>Először olvasd el</strong><p>Ez a ${number}. tétel ${p.label}) kérdése. Olvasd el a magyarázatot és a példát. A fenti gombokkal szabadon válthatsz a részkérdések között. Feladatokhoz a menüben válaszd a Gyakorlás pontot.</p></div><h2>${number}${p.label} — ${esc(p.title)}</h2><p class="course-material">${esc(p.text)}</p><p class="keywords">${esc(p.keywords)}</p><div class="analogy"><strong>Egy példa</strong><p class="mb-0 mt-2">${esc(p.example)}</p></div><details class="notes-part"><summary>Ellenőrző kérdés és válasz</summary><p class="mt-3"><strong>${esc(p.question)}</strong></p><p>${esc(p.answer)}</p><p class="small">${esc(p.anchor||'')}</p></details>`;
   }
   function renderSetup(){
-    const e=entry(),unfinished=e.step<L.tasks(e).length;
+    const e=ctx.state.courses[number]?.[part().label]||L.create(),unfinished=e.step<L.tasks(e).length;
     $('#course-body').innerHTML=`<h2>${number}${part().label} gyakorlása</h2>${practicePicker()}${unfinished&&(e.step>0||e.passed||e.draft)?'<button class="btn btn-leila" id="course-resume">Folytatom a megkezdett kört →</button>':''}${!unfinished?'<button class="btn btn-outline-leila" id="course-results">Az előző kör eredménye</button>':''}`;
     if($('#course-resume'))$('#course-resume').onclick=()=>{view='practice';render();};
     if($('#course-results'))$('#course-results').onclick=()=>{view='practice';render();};

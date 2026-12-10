@@ -286,8 +286,10 @@
     const incoming = event.detail.data;
     const allowed = Object.fromEntries(['step','done','mistakes','drafts','thesis','oralPhase','order','courses'].filter(key=>incoming[key]!==undefined).map(key => [key,incoming[key]]));
     const previous = Object.fromEntries(Object.keys(allowed).map(key=>[key,state[key]]));
-    if (stable(allowed) === stable(previous)) return;
-    state = validate({...state,...allowed}); clearTimeout(saveTimer); save(true); render();
+    const next=validate({...state,...allowed});
+    const normalized=Object.fromEntries(Object.keys(allowed).map(key=>[key,next[key]]));
+    if(stable(normalized)===stable(previous))return;
+    state=next; clearTimeout(saveTimer); save(true); render();
   });
   window.addEventListener('pagehide',() => { clearTimeout(saveTimer); save(); });
   document.addEventListener('visibilitychange',() => { if (document.hidden) { clearTimeout(saveTimer); save(); } });
