@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.LeilaLearning=api;})(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
-  const kinds=['definition','cloze','example','order','recall','matching','return','oral'];
-  const labels=['Magyarázat felismerése','Hiányzó kulcsszó','Példa és fogalom','Mondatépítés','Saját válasz','Összekapcsolás','Újabb visszahívás','Mondd el önállóan'];
+  const kinds=['definition','cloze','example','order','recall','matching','return','word-choice'];
+  const labels=['Magyarázat felismerése','Hiányzó kulcsszó','Példa és fogalom','Mondatépítés','Saját válasz','Összekapcsolás','Újabb visszahívás','Hiányzó szó kiválasztása'];
   const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('hu').replace(/[.,!?;:„”"()]/g,'').replace(/\s+/g,' ').trim();
   function context(text,at,length){const matches=[...text.slice(0,at).matchAll(/[.!?]\s+/g)],last=matches.at(-1),start=last?last.index+last[0].length:0;const end=text.slice(at+length).search(/[.!?](?=\s|$)/);return {text:text.slice(start,end<0?text.length:at+length+end+1),at:at-start};}
   function shuffle(items,seed){const result=[...items];let x=(seed+1)>>>0;for(let i=result.length-1;i>0;i--){x=(Math.imul(x,1664525)+1013904223)>>>0;const j=x%(i+1);[result[i],result[j]]=[result[j],result[i]];}return result;}
@@ -23,6 +23,7 @@
     const others=topic.parts.filter(p=>p.label!==part.label&&p[field]!==part[field]);
     return shuffle([part,...shuffle(others,seed+7).slice(0,2)],seed).map(p=>({id:p.label,text:p[field]}));
   }
+  function wordChoices(topic,part,variant,seed){const correct=cloze(part,variant).term;const others=[...new Set(topic.parts.flatMap(p=>phrases(p).map(item=>item.term)))].filter(term=>normalize(term)!==normalize(correct));return shuffle([correct,...shuffle(others,seed+7).slice(0,2)].map((text,i)=>({id:'abc'[i],text})),seed);}
   function matching(topic,part,seed){
     const candidates=[...phrases(part)],seen=new Set(candidates.map(p=>normalize(p.term)));
     for(const match of part.text.matchAll(/[\p{L}]{7,}/gu))if(candidates.length<5&&!seen.has(normalize(match[0]))){seen.add(normalize(match[0]));candidates.push({...context(part.text,match.index,match[0].length),term:match[0]});}
@@ -49,5 +50,5 @@
     entry.draft='';entry.selection={};entry.order=[];
   }
   function restart(entry,weakOnly=false){const review=weakOnly&&entry.weak.length?[...entry.weak.filter(n=>n!==7),7]:[];const next={...create(),round:entry.round+1,cycles:entry.cycles,lastAnswer:entry.lastAnswer,lastCompletedAt:entry.lastCompletedAt,dueAt:entry.dueAt,successDays:entry.successDays,review};Object.assign(entry,next);}
-  return {kinds,labels,normalize,shuffle,phrases,cloze,chunks,choices,matching,create,clean,tasks,finish,restart};
+  return {kinds,labels,normalize,shuffle,phrases,cloze,chunks,choices,wordChoices,matching,create,clean,tasks,finish,restart};
 });

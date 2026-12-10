@@ -14,7 +14,7 @@ const server = http.createServer(async (req,res) => {
     if (!file.startsWith(root+path.sep)) throw Error('path');
     res.setHeader('Content-Type',types[path.extname(file)] || 'application/octet-stream');
     const content=await fs.readFile(file);
-    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v12','leila-v12-'+workerRevision):content);
+    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v13','leila-v13-'+workerRevision):content);
   } catch { res.statusCode = 404; res.end('Not found'); }
 });
 function attachMock(context){
@@ -84,12 +84,9 @@ async function login(page,role='student'){
     await submit(); assert.ok(await page.locator('#hint-media').isVisible());
     await page.selectOption('#mixed-media','linear'); await page.selectOption('#mixed-crm','crm'); await page.selectOption('#mixed-portrait','person'); await pass(); // 12 mixed
     await page.fill('#own-example','A futárkövetés helyadatot használ; a korlátlan megőrzés feltérképezhetővé teszi a mozgási szokásokat.'); await submit(); await page.check('#self-check'); await page.click('#self-pass'); await next(); // 13 own sentence
-    assert.equal(await page.locator('.keywords').count(),4);
-    for (const box of await page.locator('input[name=oral]').all()) await box.check();
-    await submit(); assert.equal(await page.locator('.keywords').count(),0);
-    await page.reload(); await page.click('#practice-mode'); assert.equal(await page.locator('.keywords').count(),0);
-    for (const box of await page.locator('input[name=oral]').all()) await box.check();
-    await pass(); // 14 oral, both phases
+    await submit();assert.ok(await page.locator('#feedback:not(.success)').isVisible());
+    for(const [i,word] of ['rádió','CRM','portréinterjú','geofencing'].entries())await page.fill('#recap-'+i,word);
+    await page.reload();await page.click('#practice-mode');assert.equal(await page.inputValue('#recap-1'),'CRM');await pass();
     assert.match(await page.locator('#lesson h2').innerText(),/Ma is/);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('leila.v1')));
     assert.equal(saved.done.length,14); assert.equal(saved.step,14); assert.ok(saved.mistakes.includes(1)); assert.ok(saved.mistakes.includes(10));
@@ -138,7 +135,7 @@ async function login(page,role='student'){
     await feature.click('#nav-thesis');await feature.locator('.thesis-chapter').first().locator('summary').click();await feature.fill('#note-0-0','Frissítésen át megőrzött jegyzet.');
     await feature.evaluate(async()=>{await navigator.serviceWorker.ready;});workerRevision='refresh-test';
     await Promise.all([feature.waitForNavigation(),feature.click('#refresh-app')]);await feature.locator('.thesis-chapter').first().locator('summary').click();assert.match(await feature.inputValue('#note-0-0'),/megőrzött/);
-    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v12-refresh-test')));
+    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v13-refresh-test')));
     await features.setOffline(true);await feature.click('#refresh-app');await feature.locator('#close-refresh').waitFor();assert.match(await feature.locator('#refresh-title').innerText(),/nem sikerült/);await feature.click('#close-refresh');await features.setOffline(false);
     await feature.evaluate(()=>Object.defineProperty(navigator,'install',{configurable:true,value:undefined}));
     await feature.click('#install-app');await feature.locator('#install-dialog').waitFor();await feature.click('#close-install');assert.ok(await feature.locator('#install-app').isVisible());
@@ -168,6 +165,6 @@ async function login(page,role='student'){
     await blocked.goto(url); await blocked.fill('#login-pin','123456');await blocked.click('#login-button');
     assert.match(await blocked.locator('#login-status').innerText(),/nem engedi a helyi mentést/); await blocked.close();
     assert.deepEqual(errors,[],'Browser errors'); assert.deepEqual(failed,[],'Failed assets');
-    console.log('PASS: all 14 steps, incorrect answers, selective hints, both oral phases, reload/resume, notes, thesis, export, invalid import, offline reload, denied storage, and 320/375/390/768/1024/1440px overflow checks.');
+    console.log('PASS: all 14 steps, incorrect answers, selective hints, checked final terms, reload/resume, notes, thesis, export, invalid import, offline reload, denied storage, and 320/375/390/768/1024/1440px overflow checks.');
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; server.close(); });
