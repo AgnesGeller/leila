@@ -14,7 +14,7 @@ const server = http.createServer(async (req,res) => {
     if (!file.startsWith(root+path.sep)) throw Error('path');
     res.setHeader('Content-Type',types[path.extname(file)] || 'application/octet-stream');
     const content=await fs.readFile(file);
-    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v11','leila-v11-'+workerRevision):content);
+    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v12','leila-v12-'+workerRevision):content);
   } catch { res.statusCode = 404; res.end('Not found'); }
 });
 function attachMock(context){
@@ -138,13 +138,13 @@ async function login(page,role='student'){
     await feature.click('#nav-thesis');await feature.locator('.thesis-chapter').first().locator('summary').click();await feature.fill('#note-0-0','Frissítésen át megőrzött jegyzet.');
     await feature.evaluate(async()=>{await navigator.serviceWorker.ready;});workerRevision='refresh-test';
     await Promise.all([feature.waitForNavigation(),feature.click('#refresh-app')]);await feature.locator('.thesis-chapter').first().locator('summary').click();assert.match(await feature.inputValue('#note-0-0'),/megőrzött/);
-    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v11-refresh-test')));
+    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v12-refresh-test')));
     await features.setOffline(true);await feature.click('#refresh-app');await feature.locator('#close-refresh').waitFor();assert.match(await feature.locator('#refresh-title').innerText(),/nem sikerült/);await feature.click('#close-refresh');await features.setOffline(false);
     await feature.evaluate(()=>Object.defineProperty(navigator,'install',{configurable:true,value:undefined}));
     await feature.click('#install-app');await feature.locator('#install-dialog').waitFor();await feature.click('#close-install');assert.ok(await feature.locator('#install-app').isVisible());
     await feature.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.defineProperties(event,{prompt:{value:async()=>{}},userChoice:{value:Promise.resolve({outcome:'dismissed'})}});dispatchEvent(event);});
     await feature.click('#install-app');assert.ok(await feature.locator('#install-app').isVisible());
-    await feature.evaluate(()=>dispatchEvent(new Event('appinstalled')));assert.equal(await feature.locator('#install-app').isVisible(),false);await feature.reload();assert.equal(await feature.locator('#install-app').isVisible(),false);
+    await feature.evaluate(()=>{Object.defineProperty(navigator,'getInstalledRelatedApps',{configurable:true,value:async()=>[{platform:'webapp',id:new URL('./',location.href).href,url:new URL('manifest.webmanifest',location.href).href}]});dispatchEvent(new Event('appinstalled'));});assert.equal(await feature.locator('#install-app').isVisible(),false);await feature.addInitScript(()=>Object.defineProperty(navigator,'getInstalledRelatedApps',{configurable:true,value:async()=>[{platform:'webapp',id:new URL('./',location.href).href,url:new URL('manifest.webmanifest',location.href).href}]}));await feature.reload();assert.equal(await feature.locator('#install-app').isVisible(),false);
     await feature.evaluate(()=>scrollTo(0,document.body.scrollHeight));const refreshBox=await feature.locator('#refresh-app').boundingBox();assert.ok(refreshBox.y>=0&&refreshBox.y<200);
     await feature.screenshot({path:path.join(__dirname,'artifacts','mobile-dark.png'),fullPage:true});await noOverflow('dark mobile',feature);
     await features.close();
@@ -153,7 +153,7 @@ async function login(page,role='student'){
     await teacher.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.defineProperty(event,'prompt',{value:async()=>{throw Error('Native install unavailable in test');}});dispatchEvent(event);});
     await teacher.evaluate(()=>Object.defineProperty(navigator,'install',{configurable:true,value:async()=>{throw new DOMException('Cancelled','AbortError');}}));
     let downloads=0;teacher.on('download',()=>downloads++);await teacher.click('#install-app');await teacher.waitForFunction(()=>document.querySelector('#install-status').textContent.includes('nem fejeződött'));assert.equal(downloads,0);assert.ok(await teacher.locator('#install-app').isVisible());
-    await teacher.evaluate(()=>Object.defineProperty(navigator,'install',{configurable:true,value:async()=>{window.installActive=navigator.userActivation.isActive;}}));await teacher.click('#install-app');await teacher.waitForFunction(()=>document.querySelector('#install-app').hidden);assert.equal(await teacher.evaluate(()=>window.installActive),true);assert.equal(downloads,0);
+    await teacher.evaluate(()=>Object.defineProperty(navigator,'install',{configurable:true,value:async(options)=>{window.installActive=navigator.userActivation.isActive;window.installOptions=options;}}));await teacher.click('#install-app');await teacher.waitForFunction(()=>document.querySelector('#install-status').textContent.includes('még nem sikerült igazolni'));assert.ok(await teacher.locator('#install-app').isVisible());assert.equal(await teacher.evaluate(()=>window.installActive),true);assert.deepEqual(await teacher.evaluate(()=>window.installOptions),{manifest:new URL('manifest.webmanifest',url).href,manifestId:url});assert.equal(downloads,0);await teacher.evaluate(()=>dispatchEvent(new Event('appinstalled')));assert.equal(await teacher.locator('#install-app').isVisible(),false);
 
     await teacher.goto(url+'#elso-kor');await teacher.locator('.notes-part').first().waitFor();await teacher.click('#practice-mode');await teacher.locator('#exercise button[type=submit]').click();
     await teacher.waitForFunction(()=>JSON.parse(localStorage.getItem('leila.sync.v1')).dirty===false);assert.match(await teacher.locator('.step-type').innerText(),/02/);

@@ -1,63 +1,71 @@
 (() => {
   'use strict';
   const $ = selector => document.querySelector(selector);
-  const installedKey = 'leila.installed.v1';
-  const standalone = matchMedia('(display-mode: standalone)');
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let installPrompt, registration, refreshing = false, installing = false;
+  const installedKey='leila.installed.v2';
+  const manifestURL=new URL($('link[rel="manifest"]').getAttribute('href'),document.baseURI);
+  const appId=new URL('./',manifestURL).href;
+  const standalone=matchMedia('(display-mode: standalone)');
+  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  let installPrompt,registration,refreshing=false,installing=false,installed=false;
   const supportsDirectInstall=()=>typeof navigator.install==='function';
+  try{localStorage.removeItem('leila.installed.v1');installed=localStorage.getItem(installedKey)===appId;}catch{/* A tanulás tiltott tárhely mellett is elérhető. */}
   function installStatus(message){const status=$('#install-status');status.textContent=message;status.hidden=!message;}
-  function updateInstallButton() {
-    let installed = standalone.matches || navigator.standalone === true;
-    try { installed ||= localStorage.getItem(installedKey) === 'yes'; } catch { /* Tiltott tárhely mellett is használható. */ }
-    $('#install-app').hidden = installed;
+  function updateInstallButton(){
+    $('#install-app').hidden=installed;
     $('#install-app span').textContent=installing?'Telepítés…':'Telepítés';
     $('#install-app').setAttribute('aria-label','LEILA alkalmazás telepítése');
     $('#install-app').setAttribute('aria-disabled',String(installing));
-    const retry=$('#install-native');
-    retry.hidden=!(supportsDirectInstall()||installPrompt);retry.disabled=installing;
+    const retry=$('#install-native');retry.hidden=!(supportsDirectInstall()||installPrompt);retry.disabled=installing;
   }
-  function rememberInstall() {
-    try { localStorage.setItem(installedKey,'yes'); } catch { /* Az aktuális ablakban így is rejtve marad a gomb. */ }
-    $('#install-app').hidden = true;
-    installPrompt = null;
-    if ($('#install-dialog').open) $('#install-dialog').close();
+  function setInstalled(value){installed=value;try{if(value)localStorage.setItem(installedKey,appId);else localStorage.removeItem(installedKey);}catch{/* Az aktuális ablakban így is frissül a gomb. */}updateInstallButton();}
+  function rememberInstall(){
+    setInstalled(true);installPrompt=null;
+    if($('#install-dialog').open)$('#install-dialog').close();
     installStatus('A LEILA telepítve van. A saját ikonjával is megnyithatod.');
   }
-  window.addEventListener('beforeinstallprompt',event => { event.preventDefault(); installPrompt = event; updateInstallButton(); });
+  function isLeila(app){
+    if(app.platform!=='webapp')return false;
+    try{const id=app.id?new URL(app.id,manifestURL).href:null,url=app.url?new URL(app.url,manifestURL).href:null;return (id===appId||url===manifestURL.href)&&(!id||id===appId)&&(!url||url===manifestURL.href);}catch{return false;}
+  }
+  async function verifyInstallation(){
+    if(typeof navigator.getInstalledRelatedApps==='function'){
+      try{const apps=await navigator.getInstalledRelatedApps();setInstalled(apps.some(isLeila));}catch{/* Sikertelen ellenőrzéskor nem állítjuk, hogy megtörtént a telepítés. */}
+    }else if(ios&&(standalone.matches||navigator.standalone===true)){setInstalled(true);}
+    return installed;
+  }
+  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;setInstalled(false);});
   window.addEventListener('appinstalled',rememberInstall);
-  standalone.addEventListener('change',() => { if (standalone.matches) rememberInstall(); else updateInstallButton(); });
-  if (standalone.matches || navigator.standalone === true) rememberInstall();
-  updateInstallButton();
-  $('#close-install').onclick = () => $('#install-dialog').close();
+  standalone.addEventListener('change',()=>{verifyInstallation();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)verifyInstallation();});
+  updateInstallButton();verifyInstallation();
+  $('#close-install').onclick=()=>$('#install-dialog').close();
   async function installApp(){
     if(installing)return;
     if(!supportsDirectInstall()&&!installPrompt){showInstallHelp();return;}
-    installing=true;updateInstallButton();installStatus('A böngésző telepítőablakában hagyd jóvá a LEILA telepítését.');
+    installing=true;updateInstallButton();installStatus('A böngésző ablakában a LEILA telepítését hagyd jóvá.');
     try{
-      // Mindkét API-t közvetlenül a kattintásból hívjuk: megmarad a felhasználói aktiválás.
       if(supportsDirectInstall()){
-        await navigator.install();
-        rememberInstall();
+        // Az explicit manifest és azonosító kizárja más, azonos domainen működő app kiválasztását.
+        await navigator.install({manifest:manifestURL.href,manifestId:appId});
       }else{
         const prompt=installPrompt;installPrompt=null;
         await prompt.prompt();const choice=await prompt.userChoice;
-        if(choice.outcome==='accepted')rememberInstall();
-        else installStatus('A telepítést megszakítottad. Az alkalmazást tovább használhatod.');
+        if(choice.outcome!=='accepted'){installStatus('A telepítést megszakítottad. Az alkalmazást tovább használhatod.');return;}
       }
+      // A sikeres API-válasz önmagában egy meglévő app megnyitását is jelentheti.
+      if(!installed)await verifyInstallation();
+      if(installed)rememberInstall();else installStatus('A LEILA telepítését még nem sikerült igazolni. A Telepítés gombbal újra próbálhatod.');
     }catch(error){
       if(error.name==='AbortError')installStatus('A telepítés nem fejeződött be. Később újra próbálhatod.');
-      else {installStatus('A böngésző nem tudta elindítani a telepítést. Nyisd meg az oldalt Chrome vagy Edge normál ablakában.');showInstallHelp();}
+      else{installStatus('A LEILA telepítését most nem sikerült elindítani. Próbáld újra Chrome vagy Edge normál ablakában.');showInstallHelp();}
     }finally{installing=false;updateInstallButton();}
   }
-  $('#install-app').onclick=installApp;
-  $('#install-native').onclick=installApp;
-  function showInstallHelp() {
-    $('#install-instructions').innerHTML = ios
-      ? '<p>Safariban: <strong>Megosztás → Főképernyőhöz adás.</strong></p>'
-      : '<p>A valódi alkalmazástelepítéshez nyisd meg a LEILA oldalát <strong>Chrome vagy Edge normál ablakában</strong>. A böngésző előkészítése után itt is megjelenik a telepítési lehetőség.</p>';
-    updateInstallButton();
-    if(!$('#install-dialog').open)$('#install-dialog').showModal();
+  $('#install-app').onclick=installApp;$('#install-native').onclick=installApp;
+  function showInstallHelp(){
+    $('#install-instructions').innerHTML=ios
+      ?'<p>Safariban: <strong>Megosztás → Főképernyőhöz adás.</strong></p>'
+      :'<p>A LEILA telepítéséhez használd a <strong>Telepítés indítása</strong> gombot Chrome vagy Edge normál ablakában. A jóváhagyó ablakban a <strong>LEILA</strong> névnek és rózsaszín ikonjának kell megjelennie.</p>';
+    updateInstallButton();if(!$('#install-dialog').open)$('#install-dialog').showModal();
   }
   const registrationReady = 'serviceWorker' in navigator && location.protocol !== 'file:'
     ? navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(value => { registration = value; return value; }).catch(() => null)
