@@ -18,7 +18,7 @@ A böngésző a sikeres belépés után véletlenszerű, visszavonható eszközh
 
 ## Tananyag és gyakorlás
 
-A teljes gyűjtemény 60 tételt és 210 önálló részkérdést tartalmaz. Az eredeti számozás és a tényleges a–c vagy a–d jelölés megmarad; a felület teljes azonosítókat használ, például 1a, 1b, 12c. A számozott tételválasztóval és az előző/következő nyilakkal bármelyik rész szabadon olvasható, feladatteljesítés nélkül. A Tételek menü olvasásra vált; a gyakorlás külön, saját döntéssel indítható. Az a–d részek négy következetes pasztellszínt, a gyakorlás külön aranysárga felületet kapott.
+A teljes gyűjtemény 60 tételt és 210 önálló részkérdést tartalmaz. Az eredeti számozás és a tényleges a–c vagy a–d jelölés megmarad; a felület teljes azonosítókat használ, például 1a, 1b, 12c. A számozott tételválasztóval és az előző/következő nyilakkal bármelyik rész szabadon olvasható, feladatteljesítés nélkül. A Tanulás menü olvasásra szolgál; a feladatok a külön Gyakorlás menüből indíthatók. Az a–d részek négy következetes pasztellszínt, a gyakorlás külön aranysárga felületet kapott.
 
 Minden részkérdéshez nyolc lépés tartozik: magyarázat felismerése, szókiegészítés, példaválasztás, mondatépítés, saját válasz, kulcsszópárosítás, késleltetett visszahívás és két szakaszos szóbeli felelet. A párosítás az adott részkérdés saját szavait használja. Minden feladat előtt külön „Mit csinálj?” útmutató jelenik meg. A nyitott és szóbeli válaszok önellenőrzéssel zárulnak; nincs automatikus szövegértékelés vagy hangrögzítés. A bizonytalan feladattípusok külön rövid körben ismételhetők. A későbbi körök más szókiegészítéseket és válaszsorrendet adnak; az ismétlés javasolt ideje segítségigénynél 15 perc, önálló köröknél fokozatosan 1, 3, 7, majd 14 nap. Egy napon belüli ismétlések nem számítanak több önálló tanulási napnak. Egy lezárt kör önmagában nem jelent bizonyított tartós tudást. Az eredeti 14 lépéses vegyes kör kompatibilitási útvonala `#elso-kor`; az ottani régi haladást megőrizzük.
 
@@ -74,4 +74,6 @@ Az offline gyorsítótár verziója a `sw.js` `CACHE` értéke; kiadáskor növe
 
 A fejlesztői teszteszközök nem futásidejű alkalmazásfüggőségek. Képernyőképek: a Gitből kizárt `tests/artifacts` mappa. Az ikonok és a megosztási kép SVG-forrásai az `assets` mappában találhatók; a PNG-k újragenerálása `node tests/generate-assets.cjs` paranccsal lehetséges, fejlesztői Sharp eszközzel.
 
-A Tételek nyitóoldalán mind a 60 szám látható, kereső nélkül. Kiválasztás után csak egy tétel és annak részkérdései jelennek meg. Az Összes tétel gomb visszavisz a választóhoz. A tananyagnál és a gyakorlásnál teljes kör vagy egyetlen feladatforma indítható. A megkezdett kör külön folytatható.
+Mindkét tételválasztóban mind a 60 szám látható, kereső nélkül. Kiválasztás után csak egy tétel és annak részkérdései jelennek meg. Az Összes tétel gomb visszavisz a választóhoz. A Gyakorlás menüben teljes kör vagy egyetlen feladatforma indítható. A megkezdett kör külön folytatható.
+
+A felső menüben külön **Tanulás** és **Gyakorlás** található, saját számozott választóval. A tanulás kizárólag olvasásra szolgál. A gyakorlásnál a tétel és részkérdés kiválasztása után indítható egy feladatforma vagy teljes kör; a korábbi kör folytatható. Tételnyitáskor a lap azonnal az elején jelenik meg, beúszás és késleltetett automatikus görgetés nélkül.

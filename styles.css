@@ -87,3 +87,6 @@ html[data-theme=dark] .course-sheet[data-part-color=a]{--part-paper:#3d2c28;--pa
 .catalog-back{margin:18px 0}.practice-picker{margin:20px 0;padding:16px 0;border-top:1px solid #b58a4b55;border-bottom:1px solid #b58a4b55}
 .practice-picker .btn{margin:12px 0}.practice-picker .small{margin:0}
 html[data-theme="dark"] .topic-tile{background:#332735;color:#fff}
+
+.course-sheet .lesson{animation:none}.practice-change{margin-top:16px}.practice-change summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--rose)}
+@media(min-width:1000px){.main-nav{gap:20px}}

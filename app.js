@@ -72,27 +72,28 @@
   const icon = type => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${type === 0 ? '<path d="M24 5 7 39l17-9 17 9Z"/><path d="M24 5v25"/>' : type === 1 ? '<path d="M4 13h25v23H4zM29 22h8l7 8v6H29"/><circle cx="12" cy="37" r="4"/><circle cx="36" cy="37" r="4"/><path d="M10 20h12M10 26h8"/>' : '<path d="M10 34V10h28v28H14" stroke-dasharray="4 3"/><path d="M4 25h20m-6-6 6 6-6 6"/><circle cx="34" cy="12" r="7"/>'}</svg>`;
   function render() {
     if(location.hash==='#kezelo'&&syncReady&&syncRole!=='manager')history.replaceState(null,'',location.pathname+location.search+'#tetelek');
-    for (const [id,hash] of [['nav-topics','#tetelek'],['nav-thesis','#szakdolgozat'],['manager-link','#kezelo']]) {
+    for (const [id,hash] of [['nav-topics','#tetelek'],['nav-practice','#gyakorlas'],['nav-thesis','#szakdolgozat'],['manager-link','#kezelo']]) {
       if ((location.hash || '#tetelek') === hash) $('#'+id).setAttribute('aria-current','page'); else $('#'+id).removeAttribute('aria-current');
     }
     if (location.hash === '#kezelo') { renderManager(); return; }
     const thesis = location.hash === '#szakdolgozat';
-    $('#nav-topics').toggleAttribute('aria-current', !thesis); $('#nav-thesis').toggleAttribute('aria-current', thesis);
-    (thesis ? $('#nav-thesis') : $('#nav-topics')).setAttribute('aria-current','page');
+    const practiceRoute=location.hash==='#gyakorlas'||location.hash.startsWith('#gyakorlas-');
+    for(const id of ['nav-topics','nav-practice','nav-thesis'])$('#'+id).removeAttribute('aria-current');
+    $(thesis?'#nav-thesis':practiceRoute?'#nav-practice':'#nav-topics').setAttribute('aria-current','page');
     $('#motion').checked = state.motion; document.body.dataset.motion = state.motion ? 'on' : 'off';
     applyTheme();
     $('#sound').checked = state.sound; $('#vibration').checked = state.vibration;
     if (thesis) { renderThesis(); return; }
     if(location.hash!=='#elso-kor'){
-      const selected=/^#tetel-(\d+)$/.exec(location.hash);
+      const selected=/^#(?:tetel|gyakorlas)-(\d+)$/.exec(location.hash);
       if(!selected){
-        $('#main').innerHTML=`<section class="intro"><h1>Melyik tétellel foglalkozol?</h1><p>Koppints egy számra. Utána választhatsz olvasást vagy gyakorlást.</p></section>${renderTopicChooser()}`;
+        $('#main').innerHTML=`<section class="intro"><h1>${practiceRoute?'Melyik tételt gyakorolnád?':'Melyik tételt olvasnád?'}</h1><p>${practiceRoute?'Válassz tételt, majd részkérdést és feladatformát.':'Válassz tételt. Itt nyugodtan olvashatsz, feladatok nélkül.'}</p></section>${renderTopicChooser()}`;
         bindTopicChooser();
       }else{
         state.selectedTopic=Math.max(1,Math.min(60,Number(selected[1])));
         $('#main').innerHTML='<div class="catalog-back"><button class="btn btn-outline-leila" id="back-topics">← Összes tétel</button></div><div id="extended-course"></div>';
         $('#back-topics').onclick=openCatalog;
-        window.LeilaCourses.mount({root:$('#extended-course'),topic:window.LEILA_BOOK[state.selectedTopic-1],state,save,celebrate,openCatalog,onOpen:openQuestion});
+        window.LeilaCourses.mount({root:$('#extended-course'),topic:window.LEILA_BOOK[state.selectedTopic-1],state,save,celebrate,openCatalog,onOpen:openQuestion,mode:practiceRoute?'practice':'notes'});
       }
       return;
     }
@@ -111,9 +112,11 @@
     const due=window.LEILA_BOOK.flatMap(t=>t.parts.map(p=>({topic:t.number,label:p.label,title:p.title,entry:state.courses[t.number]?.[p.label]}))).filter(item=>item.entry?.cycles>0&&item.entry.dueAt<=Date.now());
     return `<section class="topic-library" id="topic-library" aria-label="Tételválasztó"><p>${practiced} / 210 részkérdést gyakoroltál</p><div class="topic-grid">${window.LEILA_BOOK.map(topic=>`<button class="topic-tile" data-topic="${topic.number}" aria-label="${topic.number}. tétel"><strong>${topic.number}</strong><span>tétel</span></button>`).join('')}</div>${due.length?`<details class="due-reviews"><summary>Javasolt ismétlések (${due.length})</summary>${due.map(item=>`<button class="due-review" data-review-topic="${item.topic}" data-review-part="${item.label}">${item.topic}${item.label} — ${escape(item.title)}</button>`).join('')}</details>`:''}</section>`;
   }
-  function chooseTopic(number){history.replaceState(null,'',location.pathname+location.search+'#tetel-'+number);state.selectedTopic=number;mode='notes';window.LeilaCourses.reset();save();render();const target=$('#course-body .task-instruction')||$('#course-body h2')||$('#lesson h2');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}}
+  function isPracticeRoute(){return location.hash==='#gyakorlas'||location.hash.startsWith('#gyakorlas-');}
+  function chooseTopic(number){history.replaceState(null,'',location.pathname+location.search+(isPracticeRoute()?'#gyakorlas-':'#tetel-')+number);state.selectedTopic=number;mode='notes';window.LeilaCourses.reset();save();render();window.scrollTo({top:0,behavior:'instant'});const target=$('#main');target.focus({preventScroll:true});}
+
   function openQuestion(number,label){state.activeParts[number]=label;chooseTopic(number);}
-  function openCatalog(){history.replaceState(null,'',location.pathname+location.search+'#tetelek');window.LeilaCourses.reset();render();$('#main h1')?.scrollIntoView({block:'start'});}
+  function openCatalog(){history.replaceState(null,'',location.pathname+location.search+(isPracticeRoute()?'#gyakorlas':'#tetelek'));window.LeilaCourses.reset();render();window.scrollTo({top:0,behavior:'instant'});$('#main').focus({preventScroll:true});}
   function bindTopicChooser(){
     all('[data-topic]').forEach(button=>button.onclick=()=>chooseTopic(Number(button.dataset.topic)));
 
@@ -261,7 +264,7 @@
   function closeSettings(focus=false){$('#settings').hidden=true;$('#settings-toggle').setAttribute('aria-expanded','false');if(focus)$('#settings-toggle').focus();}
   $('#settings-toggle').onclick = () => { const panel = $('#settings'); panel.hidden = !panel.hidden; $('#settings-toggle').setAttribute('aria-expanded',!panel.hidden); };
   $('#settings-close').onclick=()=>closeSettings(true);
-  $('#nav-topics').addEventListener('click',()=>{mode='notes';window.LeilaCourses.reset();if(location.hash==='#tetelek')render();});
+  for(const [id,hash] of [['nav-topics','#tetelek'],['nav-practice','#gyakorlas']])$('#'+id).addEventListener('click',()=>{mode='notes';window.LeilaCourses.reset();if(location.hash===hash)render();});
   document.addEventListener('click',event=>{if(!$('#settings').hidden&&!$('#settings').contains(event.target)&&!$('#settings-toggle').contains(event.target))closeSettings();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#settings').hidden)closeSettings(true);});
   $('#motion').onchange = e => { state.motion = e.target.checked; document.body.dataset.motion = state.motion ? 'on' : 'off'; if (!state.motion) $('#hearts').replaceChildren(); save(); };
