@@ -242,7 +242,9 @@
   }
   function celebrate() {
     if (state.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i=0;i<5;i++) { const heart = document.createElement('span'); heart.className = 'heart'; heart.textContent = '♥'; heart.style.left = `${38+i*6}%`; heart.style.setProperty('--heart-drift',`${(i-2)*12}px`); heart.style.animationDelay = `${i*.08}s`; $('#hearts').append(heart); setTimeout(() => heart.remove(),2200); }
-    if (state.vibration && navigator.vibrate) navigator.vibrate(35);
+    if(state.vibration&&typeof navigator.vibrate==='function'){
+      try{navigator.vibrate(35);}catch{/* A rezgést az eszköz vagy a böngésző korlátozhatja. */}
+    }
     if (state.sound) playSound();
   }
   let audio;

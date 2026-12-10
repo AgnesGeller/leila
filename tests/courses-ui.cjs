@@ -71,6 +71,32 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   await page.click('#back-formats');assert.ok(await page.locator('#practice-format').isVisible());await page.click('#course-resume');assert.equal(await page.inputValue('#course-answer'),'Ezt is megőrizzük.');await page.reload();await page.click('#course-resume');await page.click('#task-previous');assert.equal(await page.inputValue('#course-word'),'megőrzött válasz');await solve(3,'a',1,1);await solve(3,'a',4,1);assert.equal(await page.locator('#course-repeat').count(),1);await page.click('#back-formats');await page.click('#back-topics');assert.equal(await page.locator('[data-topic]').count(),60);
   await page.click('#nav-topics');await chooseTopic(10);assert.ok(await page.locator('.course-material').isVisible());assert.equal(await page.locator('#practice-format').count(),0);assert.equal(await page.locator('#course-exercise').count(),0);
   await page.click('#nav-practice');await chooseTopic(60);await startAll();await noOverflow('60. tétel mobile');await page.screenshot({path:path.join(__dirname,'artifacts','courses-mobile.png'),fullPage:true});
+  // Observe real Web Audio and CSS animation. Simulate the vibration API at the device boundary.
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.evaluate(()=>{
+    window.feedbackProbe={vibration:[],notes:0};
+    Object.defineProperty(navigator,'vibrate',{configurable:true,value:ms=>{window.feedbackProbe.vibration.push(ms);return true;}});
+    const NativeAudio=window.AudioContext;
+    window.AudioContext=class extends NativeAudio{
+      constructor(){super();window.feedbackProbe.audio=this;}
+      createOscillator(){const oscillator=super.createOscillator(),start=oscillator.start.bind(oscillator);oscillator.start=(...args)=>{window.feedbackProbe.notes++;start(...args);};return oscillator;}
+    };
+  });
+  await page.click('#settings-toggle');await page.check('#motion');await page.check('#vibration');await page.check('#sound');await page.click('#settings-close');
+  await chooseTopic(42);await startAll();await page.evaluate(()=>{window.feedbackProbe.notes=0;});
+  await page.check('input[name=course-choice][value="a"]');await submit();
+  await page.waitForFunction(()=>window.feedbackProbe.audio?.state==='running');
+  const effects=await page.evaluate(()=>{
+    const box=document.querySelector('#course-feedback');const animation=box.getAnimations().find(a=>a.animationName==='success-unfold');
+    if(animation){animation.pause();animation.currentTime=100;}
+    return {transform:getComputedStyle(box).transform,hearts:document.querySelectorAll('.heart').length,notes:window.feedbackProbe.notes,vibration:window.feedbackProbe.vibration};
+  });
+  assert.match(effects.transform,/matrix3d/);assert.equal(effects.hearts,5);assert.equal(effects.notes,3);assert.deepEqual(effects.vibration,[35]);
+  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.heart').first().evaluate(el=>getComputedStyle(el).display),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});await page.click('#settings-toggle');await page.uncheck('#motion');await page.uncheck('#vibration');await page.uncheck('#sound');await page.click('#settings-close');
+  await chooseTopic(41);await startAll();await page.check('input[name=course-choice][value="a"]');await submit();
+  assert.deepEqual(await page.evaluate(()=>({notes:window.feedbackProbe.notes,vibration:window.feedbackProbe.vibration,animation:getComputedStyle(document.querySelector('#course-feedback')).animationName,hearts:document.querySelectorAll('.heart').length})),{notes:3,vibration:[35],animation:'none',hearts:0});
+  console.log('PASS: selected answer triggers native Web Audio (3 notes), a 35 ms vibration API call and a 3D success animation. Toggles and reduced motion respected.');
   // Every source part and every exercise type must render at the smallest supported width.
   await page.route('**/functions/v1/leila-sync',route=>route.abort());
   let rendered=0;
@@ -79,13 +105,30 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
    for(const part of topic.parts){
     await page.click(`[data-course-part="${part.label}"]`);await startAll();
     for(let kind=0;kind<8;kind++){
-     await page.evaluate(({n,label,kind})=>{const data={};document.dispatchEvent(new CustomEvent('leila:sync-read',{detail:data}));const entry={step:kind,round:0,cycles:0,weak:[],review:[],selection:{},order:[],draft:'',passed:false};data.data.courses[n]||={};data.data.courses[n][label]=entry;document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data:data.data}}));},{n:topic.number,label:part.label,kind});
-     await noOverflow(`${topic.number}${part.label} kind ${kind}`);assert.ok((await page.locator('#course-instructions').innerText()).length>40);rendered++;
+     await page.evaluate(({n,label,kind})=>{const data={};document.dispatchEvent(new CustomEvent('leila:sync-read',{detail:data}));const entry={step:kind,round:0,cycles:0,expandedWords:true,weak:[],review:[],selection:{},order:[],draft:'',passed:false};data.data.courses[n]||={};data.data.courses[n][label]=entry;document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data:data.data}}));},{n:topic.number,label:part.label,kind});
+     await noOverflow(`${topic.number}${part.label} kind ${kind}`);assert.ok((await page.locator('#course-instructions').innerText()).length>40);
+     const solved=await page.evaluate(({n,label,kind})=>{
+      const L=window.LeilaLearning,topic=window.LEILA_BOOK[n-1],part=topic.parts.find(item=>item.label===label);
+      const get=selector=>document.querySelector(selector);
+      const input=(selector,value,event='input')=>{const el=get(selector);el.value=value;el.dispatchEvent(new Event(event,{bubbles:true}));};
+      if(kind===0||kind===2||kind===7)get(`input[name=course-choice][value="${kind===7?'a':label}"]`).click();
+      if(kind===1||kind===6)input('#course-word',L.cloze(part,kind===6?1:0).term);
+      if(kind===3){for(const [i,chunk] of L.chunks(part).entries()){
+       let position=[...document.querySelectorAll('.order-list li span')].findIndex((el,index)=>index>=i&&el.textContent===chunk);
+       while(position>i)get(`[data-course-move="${position--}"][data-direction="-1"]`).click();
+      }}
+      if(kind===4)input('#course-answer',part.answer);
+      if(kind===5)for(const select of document.querySelectorAll('[data-course-match]'))input('#'+select.id,select.dataset.courseMatch,'change');
+      get('#course-exercise').requestSubmit();
+      if(kind===4){get('#course-self-check').click();get('#course-self-pass').click();}
+      return get('#course-feedback').matches('.success:not([hidden])');
+     },{n:topic.number,label:part.label,kind});
+     assert.ok(solved,`${topic.number}${part.label} / ${kind}: a helyes válasz nem ment át`);rendered++;
     }
    }
   }
   for(const width of [375,390,768,1024,1440]){await page.setViewportSize({width,height:900});await chooseTopic(43);await startAll();const jump=await page.locator('#task-jump').boundingBox(),back=await page.locator('#back-topics').boundingBox();assert.ok(jump.y>=back.y+back.height,'Feladatváltó a rögzített gomb alatt');await noOverflow('responsive '+width);await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));const sticky=await page.locator('#back-topics').boundingBox();assert.ok(sticky.y>=0&&sticky.y+sticky.height<900,'Gyakorlás: Összes tétel látható '+width);await page.click('#nav-topics');await chooseTopic(43);await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));const readingBack=await page.locator('#back-topics').boundingBox();assert.ok(readingBack.y>=0&&readingBack.y+readingBack.height<900,'Tanulás: Összes tétel látható '+width);await page.click('#nav-practice');await page.locator('[data-topic]').first().waitFor();if(width===1440)await page.screenshot({path:path.join(__dirname,'artifacts','courses-desktop.png'),fullPage:true});}
   assert.deepEqual(errors,[]);assert.deepEqual(responses,[]);
-  console.log(`PASS: complete 4-part and 3-part topic flows, wrong answers, weak-only review, checked keyword choice, resume, offline restart, numbered catalog and selected exercise format, ${rendered} exercise renders at 320px, plus 375–1440px layouts.`);
+  console.log(`PASS: complete 4-part and 3-part topic flows, wrong answers, weak-only review, checked keyword choice, resume, offline restart, numbered catalog and selected exercise format, ${rendered} exercises solved at 320px, plus 375–1440px layouts.`);
  }catch(error){const cdp=await context.newCDPSession(page);await cdp.send('Runtime.enable');const syntax=[];for(const file of ['assets/material.js','learning.js','courses.js','app.js','sync.js']){const text=await (await page.request.get(new URL(file,url).href)).text();const result=await cdp.send('Runtime.compileScript',{expression:text,sourceURL:file,persistScript:false});if(result.exceptionDetails)syntax.push({file,...result.exceptionDetails});}console.error(JSON.stringify({errors,responses,syntax,body:(await page.locator('body').innerText()).slice(0,2000)}));await page.screenshot({path:path.join(__dirname,'artifacts','courses-failure.png'),fullPage:true});throw error;}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;server.close();});

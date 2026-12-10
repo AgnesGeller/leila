@@ -13,10 +13,11 @@ for(const topic of book){
  for(const part of topic.parts){
   for(const key of ['title','text','definition','keywords','question','answer','example'])assert.ok(part[key]?.trim());
   parts++;
+  assert.equal(new Set([0,1,2].map(n=>L.normalize(L.cloze(part,n).term))).size,3,topic.number+part.label+' ismétlődő kiegészítések');
   for(let round=0;round<6;round++){
    const word=L.cloze(part,round);assert.equal(word.before+word.term+word.after,word.text);assert.ok([part.definition,part.text,part.answer,part.example,part.anchor].some(text=>text?.includes(word.text)));assert.ok(word.term.length>=3);assert.equal(L.normalize(word.term),L.normalize(word.term.toLocaleUpperCase('hu')));
    for(const field of ['title','definition']){const choices=L.choices(topic,part,field,topic.number*137+round);assert.ok(choices.length>=2);assert.equal(choices.filter(c=>c.id===part.label).length,1);assert.equal(new Set(choices.map(c=>c.text)).size,choices.length);for(const choice of choices)assert.equal(choice.text,topic.parts.find(p=>p.label===choice.id)[field]);}
-   const words=L.wordChoices(topic,part,round,topic.number*137+round);assert.ok(words.length>=2);assert.equal(words.filter(w=>w.id==='a').length,1);assert.equal(L.normalize(words.find(w=>w.id==='a').text),L.normalize(word.term));assert.equal(new Set(words.map(w=>w.text)).size,words.length);for(const option of words)assert.ok(topic.parts.some(p=>L.phrases(p).some(item=>item.term===option.text)));
+   const words=L.wordChoices(topic,part,round,topic.number*137+round);assert.ok(words.length>=2);assert.equal(words.filter(w=>w.id==='a').length,1);assert.equal(L.normalize(words.find(w=>w.id==='a').text),L.normalize(word.term));assert.equal(new Set(words.map(w=>w.text)).size,words.length);for(const option of words)assert.ok(option.id==='a'||topic.parts.some(p=>L.phrases(p).some(item=>item.term===option.text)));
    const matching=L.matching(topic,part,round);assert.ok(matching.length>=2);assert.equal(new Set(matching.map(p=>p.definition)).size,matching.length);for(const row of matching)assert.ok([part.definition,part.text,part.answer,part.example,part.anchor].some(text=>text?.includes(row.definition.replace(' ___ ',row.title))));variants++;
   }
   const chunks=L.chunks(part);assert.ok(chunks.length>=2);assert.ok([part.answer,part.definition].map(s=>s.replace(/\s+/g,' ')).includes(chunks.join(' ')));
@@ -28,5 +29,6 @@ L.restart(e);e.step=8;L.finish(e,start+2*86400000);assert.equal(e.successDays,2)
 e.weak=[1,4];L.restart(e,true);assert.deepEqual(L.tasks(e),[1,4,7]);assert.equal(e.step,0);
 e.weak=[1];L.finish(e,start);assert.equal(e.dueAt,start+15*60000);
 const helped=L.create();helped.weak=[1];L.finish(helped,start);L.restart(helped,true);L.finish(helped,start+1000);assert.equal(helped.successDays,1);
+assert.equal(L.clean({step:1}).expandedWords,false);assert.equal(L.clean(L.create()).expandedWords,true);
 const cleaned=L.clean({step:99,selection:{'__proto__':'x',pick:'z',a:'b'},draft:'x'.repeat(800),order:[0,0],weak:[1,1,99]});assert.equal(cleaned.step,0);assert.equal(cleaned.draft.length,500);assert.deepEqual(cleaned.weak,[1]);assert.deepEqual(cleaned.order,[]);assert.deepEqual(cleaned.selection,{a:'b'});
 console.log(`PASS: 60 source topics / 210 parts; ${parts} extended parts, ${parts*8} exercise stages, ${variants} round variants; exact source preservation, unique answer choices, source-based clozes and sentence assembly, sanitization and spaced review.`);

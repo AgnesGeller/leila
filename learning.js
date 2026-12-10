@@ -17,21 +17,37 @@
     if(!found.length){const match=[...part.definition.matchAll(/[\p{L}]{6,}/gu)].sort((a,b)=>b[0].length-a[0].length)[0];if(!match)throw Error('Nincs kiegészíthető szó.');found.push({text:part.definition,term:match[0],at:match.index});}
     return found;
   }
-  function cloze(part,variant=0){const list=phrases(part),item=list[variant%list.length];return {...item,before:item.text.slice(0,item.at),after:item.text.slice(item.at+item.term.length)};}
+  function cloze(part,variant=0,expanded=true){
+    const candidates=phrases(part);
+    // Keep the source keywords first. If there are too few, use other words from the source.
+    const seen=new Set(candidates.map(item=>normalize(item.term)));
+    for(const text of [part.definition,part.text,part.answer]){
+      for(const match of text.matchAll(/\p{L}[\p{L}\p{N}-]{6,}/gu)){
+        if(!expanded||candidates.length>=3)break;
+        const term=match[0],key=normalize(term);
+        if(seen.has(key))continue;
+        seen.add(key);
+        candidates.push({...context(text,match.index,term.length),term});
+      }
+    }
+    const item=candidates[variant%candidates.length];
+    return {...item,before:item.text.slice(0,item.at),after:item.text.slice(item.at+item.term.length)};
+  }
   function chunks(part){const text=part.answer.split(/\s+/).length<4?part.definition:part.answer;const words=text.split(/\s+/);const size=Math.max(2,Math.ceil(words.length/4));const result=[];for(let i=0;i<words.length;i+=size)result.push(words.slice(i,i+size).join(' '));return result;}
   function choices(topic,part,field,seed){
     const others=topic.parts.filter(p=>p.label!==part.label&&p[field]!==part[field]);
     return shuffle([part,...shuffle(others,seed+7).slice(0,2)],seed).map(p=>({id:p.label,text:p[field]}));
   }
-  function wordChoices(topic,part,variant,seed){const correct=cloze(part,variant).term;const others=[...new Set(topic.parts.flatMap(p=>phrases(p).map(item=>item.term)))].filter(term=>normalize(term)!==normalize(correct));return shuffle([correct,...shuffle(others,seed+7).slice(0,2)].map((text,i)=>({id:'abc'[i],text})),seed);}
+  function wordChoices(topic,part,variant,seed,expanded=true){const correct=cloze(part,variant,expanded).term;const terms=topic.parts.flatMap(p=>phrases(p).map(item=>item.term));const candidates=new Map(terms.map(term=>[normalize(term),term]));candidates.delete(normalize(correct));const others=expanded?[...candidates.values()]:[...new Set(terms)].filter(term=>normalize(term)!==normalize(correct));return shuffle([correct,...shuffle(others,seed+7).slice(0,2)].map((text,i)=>({id:'abc'[i],text})),seed);}
   function matching(topic,part,seed){
     const candidates=[...phrases(part)],seen=new Set(candidates.map(p=>normalize(p.term)));
     for(const match of part.text.matchAll(/[\p{L}]{7,}/gu))if(candidates.length<5&&!seen.has(normalize(match[0]))){seen.add(normalize(match[0]));candidates.push({...context(part.text,match.index,match[0].length),term:match[0]});}
     return shuffle(candidates,seed).slice(0,3).map((item,i)=>({label:'abc'[i],title:item.term,definition:item.text.slice(0,item.at)+' ___ '+item.text.slice(item.at+item.term.length)}));
   }
-  function create(){return {step:0,round:0,cycles:0,passed:false,weak:[],review:[],draft:'',selection:{},order:[],oralPhase:0,help:0,lastAnswer:'',lastCompletedAt:0,dueAt:0,successDays:0,frames:{},completed:[],finished:false};}
+  function create(){return {step:0,round:0,cycles:0,passed:false,weak:[],review:[],draft:'',selection:{},order:[],oralPhase:0,help:0,lastAnswer:'',lastCompletedAt:0,dueAt:0,successDays:0,frames:{},completed:[],finished:false,expandedWords:true};}
   function clean(raw){
     const value=create();if(!raw||typeof raw!=='object')return value;
+    value.expandedWords=raw.expandedWords===true;
     for(const [key,max] of [['step',8],['round',9999],['cycles',9999],['oralPhase',1],['successDays',999],['help',3]])if(Number.isInteger(raw[key])&&raw[key]>=0&&raw[key]<=max)value[key]=raw[key];
     for(const key of ['weak','review'])value[key]=[...new Set((Array.isArray(raw[key])?raw[key]:[]).filter(n=>Number.isInteger(n)&&n>=0&&n<8))];
     const tasks=value.review.length?value.review:kinds.map((_,i)=>i);value.step=Math.min(value.step,tasks.length);

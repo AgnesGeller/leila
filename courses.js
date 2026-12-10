@@ -10,10 +10,10 @@
     'Olvasd el a témacímet. Koppints arra az egy magyarázatra, amelyik ehhez tartozik, majd nyomd meg az Ellenőrzöm gombot.',
     'A tananyag egyik szava vagy kifejezése hiányzik a mondatból. Írd a mezőbe, mi kerül a vonal helyére, majd nyomd meg az Ellenőrzöm gombot.',
     'Olvasd el a példát. Koppints arra a témára, amelyet a példa szemléltet, majd nyomd meg az Ellenőrzöm gombot.',
-    'A ↑ és ↓ gombokkal tedd sorrendbe a mondatrészleteket. A tananyag válaszának eredeti mondatát építsd össze, majd nyomd meg az Ellenőrzöm gombot.',
+    'A ↑ és ↓ gombokkal tedd sorrendbe a mondatrészleteket. Építsd össze a tananyagban szereplő választ, majd nyomd meg az Ellenőrzöm gombot.',
     'Írj rövid választ a kérdésre a saját szavaiddal. Utána a Megnézem a megoldást gombbal hasonlítsd össze a tananyag válaszával. Itt te ellenőrzöd a megfogalmazásodat.',
     'Mindegyik mondatból egy kulcsszó hiányzik. A mondat alatti listából válaszd ki az odaillő szót. Csak ennek az egy részkérdésnek a szavait kapcsoljuk össze. Ha mindegyik kész, nyomd meg az Ellenőrzöm gombot.',
-    'Egy korábbi fogalom most másik mondatból hiányzik. Idézd fel a vonal helyére illő szót vagy kifejezést, írd a mezőbe, majd nyomd meg az Ellenőrzöm gombot.',
+    'Írd a mezőbe a vonal helyére illő szót vagy kifejezést, majd nyomd meg az Ellenőrzöm gombot.',
     'Olvasd el a hiányos mondatot. Válaszd ki az alatta felsorolt szavak közül azt, amelyik a vonal helyére illik. Nyomd meg az Ellenőrzöm gombot.'
   ];
   const part=()=>ctx.topic.parts.find(p=>p.label===(ctx.state.activeParts[number]||'a'))||ctx.topic.parts[0];
@@ -49,7 +49,7 @@
   }
   function renderSetup(){
     const e=ctx.state.courses[number]?.[part().label]||L.create(),unfinished=e.step<L.tasks(e).length;
-    $('#course-body').innerHTML=`<h2>${number}${part().label} gyakorlása</h2>${practicePicker()}${unfinished&&(e.step>0||e.passed||e.draft)?'<button class="btn btn-leila" id="course-resume">Folytatom a megkezdett kört →</button>':''}${!unfinished?'<button class="btn btn-outline-leila" id="course-results">Az előző kör eredménye</button>':''}`;
+    $('#course-body').innerHTML=`<h2>${number}${part().label} gyakorlása</h2>${practicePicker()}${unfinished&&(e.round>0||e.step>0||e.passed||e.draft)?'<button class="btn btn-leila" id="course-resume">Folytatom a megkezdett kört →</button>':''}${!unfinished?'<button class="btn btn-outline-leila" id="course-results">Az előző kör eredménye</button>':''}`;
     if($('#course-resume'))$('#course-resume').onclick=()=>{view='practice';render();};
     if($('#course-results'))$('#course-results').onclick=()=>{view='practice';render();};
   }
@@ -59,14 +59,14 @@
   function renderTask(){
     const p=part(),e=entry(),kind=current();let body='';
     if(kind===0)body=`<h2>${e.round%2?'Melyik magyarázat illik ide?':'Ismerd fel a gondolatot.'}</h2><p><strong>${esc(p.title)}</strong></p>${picks(L.choices(ctx.topic,p,'definition',seed()))}${submitButton()}`;
-    if(kind===1||kind===6){const item=L.cloze(p,e.round+(kind===6?1:0));body=`<h2>${kind===1?'Mi hiányzik a mondatból?':'Térjünk vissza egy kulcsszóhoz.'}</h2><div class="analogy">${esc(item.before)}<strong class="missing-word"> ___ </strong>${esc(item.after)}</div><label class="mini-label" for="course-word">A hiányzó szó vagy kifejezés</label><input id="course-word" class="form-control" value="${esc(e.draft)}" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false">${submitButton()}`;}
+    if(kind===1||kind===6){const item=L.cloze(p,e.round+(kind===6?1:0),e.expandedWords);body=`<h2>${kind===1?'Mi hiányzik a mondatból?':'Térjünk vissza egy kulcsszóhoz.'}</h2><div class="analogy">${esc(item.before)}<strong class="missing-word"> ___ </strong>${esc(item.after)}</div><label class="mini-label" for="course-word">A hiányzó szó vagy kifejezés</label><input id="course-word" class="form-control" value="${esc(e.draft)}" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false">${submitButton()}`;}
     if(kind===2)body=`<h2>${e.round%2?'Melyik témát szemlélteti ez a helyzet?':'Kapcsold a példát a fogalomhoz.'}</h2><div class="analogy">${esc(p.example)}</div>${picks(L.choices(ctx.topic,p,'title',seed()+41))}${submitButton()}`;
     if(kind===3){const text=L.chunks(p);if(e.order.length!==text.length||e.order.some(i=>i>=text.length)){e.order=L.shuffle(text.map((_,i)=>i),seed()+13);if(e.order.every((id,i)=>id===i))e.order.push(e.order.shift());}body=`<h2>Építsd össze a feleletet.</h2><p class="small">A kérdés: ${esc(p.question)}</p><ol class="order-list">${e.order.map((id,i)=>`<li><span>${esc(text[id])}</span><button type="button" data-course-move="${i}" data-direction="-1" aria-label="${i+1}. részlet feljebb" ${i===0?'disabled':''}>↑</button><button type="button" data-course-move="${i}" data-direction="1" aria-label="${i+1}. részlet lejjebb" ${i===text.length-1?'disabled':''}>↓</button></li>`).join('')}</ol>${submitButton()}`;}
     if(kind===4)body=`<h2>Most a saját szavaiddal.</h2><p class="lead-copy">${esc(p.question)}</p><label class="mini-label" for="course-answer">A rövid válaszod — legfeljebb 500 karakter</label><textarea class="form-control" id="course-answer" maxlength="500" rows="4">${esc(e.draft)}</textarea>${submitButton('Megnézem a megoldást')}`;
     if(kind===5){const rows=L.matching(ctx.topic,p,seed());body=`<h2>Válaszd ki a mondatok kulcsszavait.</h2>${rows.map((row,i)=>`<div class="course-match"><label for="course-match-${row.label}"><span class="mini-label">${i+1}. magyarázat</span>${esc(row.definition)}</label><select class="form-select mt-3" id="course-match-${row.label}" data-course-match="${row.label}"><option value="">Válassz kulcsszót…</option>${L.shuffle(rows,seed()+i).map(option=>`<option value="${option.label}" ${e.selection[row.label]===option.label?'selected':''}>${esc(option.label+') '+option.title)}</option>`).join('')}</select><p class="small mt-2 mb-0" data-selected-title="${row.label}">${esc(rows.find(r=>r.label===e.selection[row.label])?.title||'')}</p></div>`).join('')}${submitButton()}`;}
-    if(kind===7){const item=L.cloze(p,e.round+2);body=`<h2>Melyik szó hiányzik?</h2><div class="analogy">${esc(item.before)}<strong class="missing-word"> ___ </strong>${esc(item.after)}</div>${picks(L.wordChoices(ctx.topic,p,e.round+2,seed()))}${submitButton()}`;}
+    if(kind===7){const item=L.cloze(p,e.round+2,e.expandedWords);body=`<h2>Melyik szó hiányzik?</h2><div class="analogy">${esc(item.before)}<strong class="missing-word"> ___ </strong>${esc(item.after)}</div>${picks(L.wordChoices(ctx.topic,p,e.round+2,seed(),e.expandedWords))}${submitButton()}`;}
 
-    const task=e.passed?'Ezt a feladatot már teljesítetted. Az alsó Következő feladat gombbal folytasd.':guide[kind];
+    const task=e.passed?'Ezt a feladatot már teljesítetted. Az alsó nyíllal léphetsz tovább.':guide[kind];
     $('#course-body').innerHTML=`${jumpPicker()}<p class="practice-badge">Gyakorlás · ${number}${p.label}</p><p class="step-type">${e.step+1}. lépés · ${L.labels[kind]}</p><div class="task-instruction" id="course-instructions"><strong>Mit csinálj?</strong><p>${task}</p></div>${cheatSheet()}<form id="course-exercise" novalidate>${body}</form><div id="course-feedback" class="feedback" role="status" hidden></div>${taskNavigation()}`;
     $('#task-jump').onchange=event=>jumpToKind(Number(event.target.value));$('#course-cheat').ontoggle=event=>{cheatOpen=event.target.open;};
     $('#course-exercise').onsubmit=event=>{event.preventDefault();check();};
@@ -82,21 +82,29 @@
   function check(){
     const p=part(),e=entry(),kind=current();
     if(kind===0||kind===2){if(!e.selection.pick){feedback('Előbb koppints az egyik válaszra.');return;}if(e.selection.pick===p.label)pass();else wrong(kind===0?`Olvasd össze a címet ezzel a meghatározással: ${p.definition} Válassz újra!`:`A tananyag ezt a példát a következő témához kapcsolja: ${p.title}. Jelöld meg ezt a címet!`);}
-    if(kind===1||kind===6){const item=L.cloze(p,e.round+(kind===6?1:0));if(!e.draft.trim()){feedback('Írd a hiányzó szót vagy kifejezést a mezőbe.');$('#course-word').focus();return;}if(L.normalize(e.draft)===L.normalize(item.term))pass();else wrong(e.help?`A keresett kifejezés: ${item.term}. Írd be még egyszer, hogy felidézd!`:`Egy kis segítség: a keresett kifejezés első betűje „${item.term[0]}”. Olvasd el újra a mondatot, és próbáld meg!`);}
+    if(kind===1||kind===6){const item=L.cloze(p,e.round+(kind===6?1:0),e.expandedWords);if(!e.draft.trim()){feedback('Írd a hiányzó szót vagy kifejezést a mezőbe.');$('#course-word').focus();return;}if(L.normalize(e.draft)===L.normalize(item.term))pass();else wrong(e.help?`A keresett kifejezés: ${item.term}. Írd be még egyszer, hogy felidézd!`:`Egy kis segítség: a keresett kifejezés első betűje „${item.term[0]}”. Olvasd el újra a mondatot, és próbáld meg!`);}
     if(kind===3){const text=L.chunks(p);if(e.order.map(i=>text[i]).join(' ')===text.join(' '))pass();else wrong(e.help?`Az eredeti válasz így hangzik: ${text.join(' ')} Rendezd át ennek megfelelően a részleteket!`:`A mondat első részlete: „${text[0]}”. Ezzel kezdd, majd tedd sorba a folytatást!`);}
     if(kind===4){if(e.draft.trim().length<3){feedback('Előbb írj egy rövid választ a szövegmezőbe.');$('#course-answer').focus();return;}compare();}
-    if(kind===5){const rows=L.matching(ctx.topic,p,seed());if(rows.some(row=>!e.selection[row.label])){feedback('Minden mondat alatt válassz egy kulcsszót a listából.');return;}if(rows.every(row=>e.selection[row.label]===row.label))pass();else wrong('Még nem minden szó illik a mondatába. Olvasd össze a mondatot a választott szóval; a Tanulás menüben is visszanézheted őket.');}
-    if(kind===7){if(!e.selection.pick){feedback('Előbb válassz egy szót a mondat alatt.');return;}if(e.selection.pick==='a')pass();else wrong(`A mondatból ez a kifejezés hiányzik: ${L.cloze(p,e.round+2).term}. Válaszd ki a felsoroltak közül!`);}
+    if(kind===5){const rows=L.matching(ctx.topic,p,seed());if(rows.some(row=>!e.selection[row.label])){feedback('Minden mondat alatt válassz egy kulcsszót a listából.');return;}if(rows.every(row=>e.selection[row.label]===row.label))pass();else wrong('Még nem minden szó illik a mondatába. Olvasd össze a mondatokat a választott szavakkal. A Puskában megkeresheted az eredeti szöveget.');}
+    if(kind===7){if(!e.selection.pick){feedback('Előbb válassz egy szót a mondat alatt.');return;}if(e.selection.pick==='a')pass();else wrong(`A mondatból ez a kifejezés hiányzik: ${L.cloze(p,e.round+2,e.expandedWords).term}. Válaszd ki a felsoroltak közül!`);}
 
   }
   function compare(){
-    const box=$('#course-feedback');box.hidden=false;box.className='feedback';box.innerHTML=`<p><strong>Hasonlítsd össze a saját válaszoddal</strong></p><p class="mt-2">${esc(part().answer)}</p><p class="small mt-3">Nem kell szó szerint egyeznie. Nézd meg, hogy a válaszod tartalmazza-e ezt az összefüggést. Ha igen, pipáld ki, majd válaszd ki, mennyi segítség kellett.</p><label class="check-row"><input id="course-self-check" type="checkbox"><span>A saját válaszom lényegében megmagyarázza a fenti választ.</span></label><div class="actions"><button class="btn btn-leila" id="course-self-pass">Önállóan is ment</button><button class="btn btn-outline-leila" id="course-self-help">Segítséggel állt össze</button><button class="text-button" id="course-self-edit">Még pontosítok</button></div>`;
+    const box=$('#course-feedback');box.hidden=false;box.className='feedback';box.innerHTML=`<p><strong>Hasonlítsd össze a saját válaszoddal</strong></p><p class="mt-2">${esc(part().answer)}</p><p class="small mt-3">Nem kell szó szerint egyeznie. Nézd meg, hogy a válaszod tartalmazza-e ezt az összefüggést. Ha igen, pipáld ki, majd válaszd ki, mennyi segítség kellett.</p><label class="check-row"><input id="course-self-check" type="checkbox"><span>A válaszom tartalmazza a mintaválasz lényegét.</span></label><div class="actions"><button class="btn btn-leila" id="course-self-pass">Önállóan is ment</button><button class="btn btn-outline-leila" id="course-self-help">Segítséggel állt össze</button><button class="text-button" id="course-self-edit">Még pontosítok</button></div>`;
     const accept=help=>{if(!$('#course-self-check').checked){$('#course-self-check').focus();return;}const e=entry();e.lastAnswer=e.draft;if(help&&!e.weak.includes(current()))e.weak.push(current());pass();};
     $('#course-self-pass').onclick=()=>accept(false);$('#course-self-help').onclick=()=>accept(true);$('#course-self-edit').onclick=()=>$('#course-answer').focus();
   }
-  function pass(){entry().passed=true;storeTask();ctx.save();activity('success');ctx.celebrate();showSuccess();}
+  function pass(){
+    if(entry().passed)return;
+    entry().passed=true;
+    storeTask();
+    ctx.save();
+    activity('success');
+    showSuccess();
+    ctx.celebrate();
+  }
   function showSuccess(){
-    const box=$('#course-feedback');box.hidden=false;box.className='feedback success';box.innerHTML='<p>Összeállt! Mehetsz a következő feladatra. ♡</p>';const next=$('#task-forward')||$('#course-next');next.id='course-next';next.className='btn btn-leila';
+    const box=$('#course-feedback');box.hidden=false;box.className='feedback success';box.innerHTML='<p>Feladat kész! ♡</p>';const next=$('#task-forward')||$('#course-next');next.id='course-next';next.className='btn btn-leila';
     all('input,textarea,select,button',$('#course-exercise')).forEach(input=>input.disabled=true);
     $('#course-next').textContent=entry().step===L.tasks(entry()).length-1?'Lezárom ezt a kört →':'Következő feladat →';
     $('#course-next').onclick=()=>moveTask(entry().step+1);
