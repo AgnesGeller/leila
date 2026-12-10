@@ -28,12 +28,14 @@
     for(const match of part.text.matchAll(/[\p{L}]{7,}/gu))if(candidates.length<5&&!seen.has(normalize(match[0]))){seen.add(normalize(match[0]));candidates.push({...context(part.text,match.index,match[0].length),term:match[0]});}
     return shuffle(candidates,seed).slice(0,3).map((item,i)=>({label:'abc'[i],title:item.term,definition:item.text.slice(0,item.at)+' ___ '+item.text.slice(item.at+item.term.length)}));
   }
-  function create(){return {step:0,round:0,cycles:0,passed:false,weak:[],review:[],draft:'',selection:{},order:[],oralPhase:0,help:0,lastAnswer:'',lastCompletedAt:0,dueAt:0,successDays:0};}
+  function create(){return {step:0,round:0,cycles:0,passed:false,weak:[],review:[],draft:'',selection:{},order:[],oralPhase:0,help:0,lastAnswer:'',lastCompletedAt:0,dueAt:0,successDays:0,frames:{},completed:[],finished:false};}
   function clean(raw){
     const value=create();if(!raw||typeof raw!=='object')return value;
     for(const [key,max] of [['step',8],['round',9999],['cycles',9999],['oralPhase',1],['successDays',999],['help',3]])if(Number.isInteger(raw[key])&&raw[key]>=0&&raw[key]<=max)value[key]=raw[key];
     for(const key of ['weak','review'])value[key]=[...new Set((Array.isArray(raw[key])?raw[key]:[]).filter(n=>Number.isInteger(n)&&n>=0&&n<8))];
     const tasks=value.review.length?value.review:kinds.map((_,i)=>i);value.step=Math.min(value.step,tasks.length);
+    value.completed=[...new Set((Array.isArray(raw.completed)?raw.completed:tasks.slice(0,value.step)).filter(n=>Number.isInteger(n)&&n>=0&&n<8))];value.finished=raw.finished===true||(raw.finished===undefined&&value.step===tasks.length&&raw.lastCompletedAt>0);
+    if(raw.frames&&typeof raw.frames==='object')for(const [key,frame] of Object.entries(raw.frames))if(/^[0-7]$/.test(key)&&frame&&typeof frame==='object'){const safe=clean({...frame,frames:undefined});value.frames[key]=Object.fromEntries(['draft','selection','order','oralPhase','help','passed'].map(k=>[k,safe[k]]));}
     value.passed=raw.passed===true;value.draft=typeof raw.draft==='string'?raw.draft.slice(0,500):'';value.lastAnswer=typeof raw.lastAnswer==='string'?raw.lastAnswer.slice(0,500):'';
     for(const key of ['lastCompletedAt','dueAt'])if(Number.isFinite(raw[key])&&raw[key]>=0&&raw[key]<=8640000000000000)value[key]=raw[key];
     if(raw.selection&&typeof raw.selection==='object')for(const [key,answer] of Object.entries(raw.selection))if(/^[a-d]$|^pick$/.test(key)&&typeof answer==='string'&&/^[a-d]$/.test(answer))value.selection[key]=answer;
@@ -42,7 +44,7 @@
   }
   function tasks(entry){return entry.review.length?entry.review:kinds.map((_,i)=>i);}
   function finish(entry,now=Date.now()){
-    if(tasks(entry).length>1)entry.cycles++;if(!entry.weak.length&&(entry.successDays===0||!entry.lastCompletedAt||now-entry.lastCompletedAt>=86400000))entry.successDays++;
+    if(tasks(entry).length===8)entry.cycles++;if(!entry.weak.length&&(entry.successDays===0||!entry.lastCompletedAt||now-entry.lastCompletedAt>=86400000))entry.successDays++;
     entry.lastCompletedAt=now;entry.dueAt=now+(entry.weak.length?15*60000:[1,3,7,14][Math.min(3,Math.max(0,entry.successDays-1))]*86400000);
     entry.draft='';entry.selection={};entry.order=[];
   }

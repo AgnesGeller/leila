@@ -77,3 +77,7 @@ A fejlesztői teszteszközök nem futásidejű alkalmazásfüggőségek. Képern
 Mindkét tételválasztóban mind a 60 szám látható, kereső nélkül. Kiválasztás után csak egy tétel és annak részkérdései jelennek meg. Az Összes tétel gomb visszavisz a választóhoz. A Gyakorlás menüben teljes kör vagy egyetlen feladatforma indítható. A megkezdett kör külön folytatható.
 
 A felső menüben külön **Tanulás** és **Gyakorlás** található, saját számozott választóval. A tanulás kizárólag olvasásra szolgál. A gyakorlásnál a tétel és részkérdés kiválasztása után indítható egy feladatforma vagy teljes kör; a korábbi kör folytatható. Tételnyitáskor a lap azonnal az elején jelenik meg, beúszás és késleltetett automatikus görgetés nélkül.
+
+A Gyakorlásban a tételszám és a részkérdés kiválasztása után kipipálhatók a feladatformák. Az Indítás csak a kijelölt formákat nyitja meg; a Mind a nyolc jelölés teljes kört választ. Az Előző/Következő nyíllal megoldás nélkül is lehet lapozni, a beírt válaszok megmaradnak. A kör csak az összes kijelölt feladat teljesítése után zárható le; teljes körnek mind a nyolc forma számít. A Feladatformák gomb a választóhoz, az Összes tétel a tételszámokhoz visz vissza.
+
+Gyakorlás közben az Ugrás másik feladatra választó közvetlenül is megnyit bármelyik kijelölt feladatot. A Puska – tétel olvasása lenyitható doboz az aktuális részkérdés forrás szerinti magyarázatát, kulcsszavait, példáját és válaszát mutatja. A doboz külön görgethető, a feladat közben is megoldható.
