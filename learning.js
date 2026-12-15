@@ -19,6 +19,10 @@
     }
     return {text:text.slice(start,end),at:at-start};
   }
+  function repeatsInSentence(item,term){
+    const remainder=item.text.slice(0,item.at)+' '+item.text.slice(item.at+term.length);
+    return normalize(remainder).includes(normalize(term));
+  }
   function shuffle(items,seed){const result=[...items];let x=(seed+1)>>>0;for(let i=result.length-1;i>0;i--){x=(Math.imul(x,1664525)+1013904223)>>>0;const j=x%(i+1);[result[i],result[j]]=[result[j],result[i]];}return result;}
   function phrases(part,fullSentences=false){
     const candidates=part.keywords.split(';').map(s=>s.trim().replace(/\.$/,'')).filter(s=>s.length>=3&&s.length<=60);
@@ -35,14 +39,14 @@
         if(fullSentences&&/^[ivxlcdm]+\. cikk$/i.test(term)&&lower[at+length]==='e')length++;
         const after=text[at+length]||'';
         if(!/[\p{L}\p{N}]/u.test(before)&&!/[\p{L}\p{N}]/u.test(after)){
-          found.push({...extract(text,at,length),term:text.slice(at,at+length),base:term});
-          break;
+          const item={...extract(text,at,length),term:text.slice(at,at+length),base:term};
+          if(!fullSentences||!repeatsInSentence(item,item.term)){found.push(item);break;}
         }
         at=lower.indexOf(search,at+1);
       }
       if(found.some(item=>normalize(item.base)===normalize(term)))break;
     }
-    if(!found.length){const match=[...part.definition.matchAll(/[\p{L}]{6,}/gu)].sort((a,b)=>b[0].length-a[0].length)[0];if(!match)throw Error('Nincs kiegészíthető szó.');found.push({text:part.definition,term:match[0],at:match.index});}
+    if(!found.length){const words=[...part.definition.matchAll(/[\p{L}]{6,}/gu)].sort((a,b)=>b[0].length-a[0].length);const match=words.find(word=>!fullSentences||!repeatsInSentence({text:part.definition,at:word.index},word[0]));if(!match)throw Error('Nincs kiegészíthető szó.');found.push({text:part.definition,term:match[0],at:match.index});}
     return found;
   }
   function cloze(part,variant=0,expanded=true){
@@ -53,9 +57,10 @@
       for(const match of text.matchAll(/\p{L}[\p{L}\p{N}-]{6,}/gu)){
         if(!expanded||candidates.length>=3)break;
         const term=match[0],key=normalize(term);
-        if(seen.has(key))continue;
+        const item={...sentenceContext(text,match.index,term.length),term};
+        if(seen.has(key)||repeatsInSentence(item,term))continue;
         seen.add(key);
-        candidates.push({...sentenceContext(text,match.index,term.length),term});
+        candidates.push(item);
       }
     }
     const item=candidates[variant%candidates.length];
@@ -68,8 +73,14 @@
   }
   function wordChoices(topic,part,variant,seed,expanded=true){const correct=cloze(part,variant,expanded).term;const terms=topic.parts.flatMap(p=>phrases(p).map(item=>item.term));const candidates=new Map(terms.map(term=>[normalize(term),term]));candidates.delete(normalize(correct));const others=expanded?[...candidates.values()]:[...new Set(terms)].filter(term=>normalize(term)!==normalize(correct));return shuffle([correct,...shuffle(others,seed+7).slice(0,2)].map((text,i)=>({id:'abc'[i],text})),seed);}
   function matching(topic,part,seed){
-    const candidates=[...phrases(part)],seen=new Set(candidates.map(p=>normalize(p.term)));
-    for(const match of part.text.matchAll(/[\p{L}]{7,}/gu))if(candidates.length<5&&!seen.has(normalize(match[0]))){seen.add(normalize(match[0]));candidates.push({...context(part.text,match.index,match[0].length),term:match[0]});}
+    const candidates=phrases(part,true),seen=new Set(candidates.map(p=>normalize(p.term)));
+    for(const match of part.text.matchAll(/[\p{L}]{7,}/gu)){
+      if(candidates.length>=5)break;
+      const term=match[0],key=normalize(term),item={...sentenceContext(part.text,match.index,term.length),term};
+      if(seen.has(key)||repeatsInSentence(item,term))continue;
+      seen.add(key);
+      candidates.push(item);
+    }
     return shuffle(candidates,seed).slice(0,3).map((item,i)=>({label:'abc'[i],title:item.term,definition:item.text.slice(0,item.at)+' ___ '+item.text.slice(item.at+item.term.length)}));
   }
   function create(){return {step:0,round:0,cycles:0,passed:false,weak:[],review:[],draft:'',selection:{},order:[],oralPhase:0,help:0,lastAnswer:'',lastCompletedAt:0,dueAt:0,successDays:0,frames:{},completed:[],finished:false,expandedWords:true};}

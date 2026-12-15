@@ -107,12 +107,26 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
    for(const part of topic.parts){
     await page.click(`[data-course-part="${part.label}"]`);await startAll();
     for(let kind=0;kind<8;kind++){
-     await page.evaluate(({n,label,kind})=>{const data={};document.dispatchEvent(new CustomEvent('leila:sync-read',{detail:data}));const entry={step:kind,round:0,cycles:0,expandedWords:true,weak:[],review:[],selection:{},order:[],draft:'',passed:false};data.data.courses[n]||={};data.data.courses[n][label]=entry;document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data:data.data}}));},{n:topic.number,label:part.label,kind});
+     await page.evaluate(({n,label,kind})=>{const entry={step:kind,round:0,cycles:0,expandedWords:true,weak:[],review:[],selection:{},order:[],draft:'',passed:false};document.dispatchEvent(new CustomEvent('leila:sync-apply',{detail:{data:{courses:{[n]:{[label]:entry}}}}}));},{n:topic.number,label:part.label,kind});
      await noOverflow(`${topic.number}${part.label} kind ${kind}`);assert.ok((await page.locator('#course-instructions').innerText()).length>40);
-     const solved=await page.evaluate(({n,label,kind})=>{
+     const result=await page.evaluate(({n,label,kind})=>{
       const L=window.LeilaLearning,topic=window.LEILA_BOOK[n-1],part=topic.parts.find(item=>item.label===label);
       const get=selector=>document.querySelector(selector);
       const input=(selector,value,event='input')=>{const el=get(selector);el.value=value;el.dispatchEvent(new Event(event,{bubbles:true}));};
+      const submit=()=>get('#course-exercise').requestSubmit();
+      const passed=()=>get('#course-feedback').matches('.success:not([hidden])');
+      const right=kind===7?'a':label;
+      if([0,2,7].includes(kind))get(`input[name=course-choice]:not([value="${right}"])`).click();
+      if(kind===1||kind===6)input('#course-word','xxxxxxxxxxxxx');
+      if(kind===5){
+       for(const select of document.querySelectorAll('[data-course-match]')){
+        const wrong=[...select.options].find(option=>option.value&&option.value!==select.dataset.courseMatch);
+        input('#'+select.id,wrong.value,'change');
+       }
+      }
+      submit();
+      const rejected=!passed()&&!get('#course-feedback').hidden;
+      if(!rejected)return {rejected,solved:false};
       if(kind===0||kind===2||kind===7)get(`input[name=course-choice][value="${kind===7?'a':label}"]`).click();
       if(kind===1||kind===6)input('#course-word',L.cloze(part,kind===6?1:0).term);
       if(kind===3){for(const [i,chunk] of L.chunks(part).entries()){
@@ -122,10 +136,14 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
       if(kind===4)input('#course-answer',part.answer);
       if(kind===5)for(const select of document.querySelectorAll('[data-course-match]'))input('#'+select.id,select.dataset.courseMatch,'change');
       get('#course-exercise').requestSubmit();
-      if(kind===4){get('#course-self-check').click();get('#course-self-pass').click();}
-      return get('#course-feedback').matches('.success:not([hidden])');
+      if(kind===4){
+       if(!get('#course-feedback p.mt-2')||get('#course-feedback p.mt-2').textContent!==part.answer)return {rejected,solved:false};
+       get('#course-self-check').click();get('#course-self-pass').click();
+      }
+      return {rejected,solved:passed()};
      },{n:topic.number,label:part.label,kind});
-     assert.ok(solved,`${topic.number}${part.label} / ${kind}: a helyes válasz nem ment át`);rendered++;
+     assert.ok(result.rejected,`${topic.number}${part.label} / ${kind}: a hibás vagy hiányzó választ elfogadta`);
+     assert.ok(result.solved,`${topic.number}${part.label} / ${kind}: a helyes válasz nem ment át`);rendered++;
     }
    }
   }
