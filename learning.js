@@ -4,21 +4,49 @@
   const labels=['Magyarázat felismerése','Hiányzó kulcsszó','Példa és fogalom','Mondatépítés','Saját válasz','Összekapcsolás','Újabb visszahívás','Hiányzó szó kiválasztása'];
   const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('hu').replace(/[.,!?;:„”"()]/g,'').replace(/\s+/g,' ').trim();
   function context(text,at,length){const matches=[...text.slice(0,at).matchAll(/[.!?]\s+/g)],last=matches.at(-1),start=last?last.index+last[0].length:0;const end=text.slice(at+length).search(/[.!?](?=\s|$)/);return {text:text.slice(start,end<0?text.length:at+length+end+1),at:at-start};}
+  function sentenceContext(text,at,length){
+    let start=0,end=text.length;
+    for(const boundary of text.matchAll(/([.!?])(\s+)/g)){
+      const stop=boundary.index+1;
+      if(boundary[1]==='.'){
+        const lastToken=text.slice(0,boundary.index).match(/[\p{L}\p{N}]+$/u)?.[0]||'';
+        const next=text[stop+boundary[2].length]||'';
+        // Numbered articles, dates and abbreviations can contain an internal period.
+        if(/^([IVXLCDM]+|\d+|dr|prof|pl|stb|kb|ún|vö|sz|évi|Smtv|Mttv)$/u.test(lastToken)||/\p{Ll}/u.test(next))continue;
+      }
+      if(stop<=at){start=stop+boundary[2].length;continue;}
+      if(stop>=at+length){end=stop;break;}
+    }
+    return {text:text.slice(start,end),at:at-start};
+  }
   function shuffle(items,seed){const result=[...items];let x=(seed+1)>>>0;for(let i=result.length-1;i>0;i--){x=(Math.imul(x,1664525)+1013904223)>>>0;const j=x%(i+1);[result[i],result[j]]=[result[j],result[i]];}return result;}
-  function phrases(part){
+  function phrases(part,fullSentences=false){
     const candidates=part.keywords.split(';').map(s=>s.trim().replace(/\.$/,'')).filter(s=>s.length>=3&&s.length<=60);
-    const texts=[part.definition,part.text,part.answer,part.example,part.anchor||''];
+    const texts=[part.definition,part.text,part.answer,part.example];
+    if(!fullSentences)texts.push(part.anchor||'');
+    const extract=fullSentences?sentenceContext:context;
     const found=[];
     for(const term of candidates)for(const text of texts){
       const lower=text.toLocaleLowerCase('hu'),search=term.toLocaleLowerCase('hu');let at=lower.indexOf(search);
-      while(at>=0){const before=text[at-1]||'',after=text[at+term.length]||'';if(!/[\p{L}\p{N}]/u.test(before)&&!/[\p{L}\p{N}]/u.test(after)){found.push({...context(text,at,term.length),term:text.slice(at,at+term.length)});break;}at=lower.indexOf(search,at+1);}
-      if(found.some(item=>normalize(item.term)===normalize(term)))break;
+      while(at>=0){
+        const before=text[at-1]||'';
+        let length=term.length;
+        // In the source the article number may be followed by the possessive form “cikke”.
+        if(fullSentences&&/^[ivxlcdm]+\. cikk$/i.test(term)&&lower[at+length]==='e')length++;
+        const after=text[at+length]||'';
+        if(!/[\p{L}\p{N}]/u.test(before)&&!/[\p{L}\p{N}]/u.test(after)){
+          found.push({...extract(text,at,length),term:text.slice(at,at+length),base:term});
+          break;
+        }
+        at=lower.indexOf(search,at+1);
+      }
+      if(found.some(item=>normalize(item.base)===normalize(term)))break;
     }
     if(!found.length){const match=[...part.definition.matchAll(/[\p{L}]{6,}/gu)].sort((a,b)=>b[0].length-a[0].length)[0];if(!match)throw Error('Nincs kiegészíthető szó.');found.push({text:part.definition,term:match[0],at:match.index});}
     return found;
   }
   function cloze(part,variant=0,expanded=true){
-    const candidates=phrases(part);
+    const candidates=phrases(part,true);
     // Keep the source keywords first. If there are too few, use other words from the source.
     const seen=new Set(candidates.map(item=>normalize(item.term)));
     for(const text of [part.definition,part.text,part.answer]){
@@ -27,7 +55,7 @@
         const term=match[0],key=normalize(term);
         if(seen.has(key))continue;
         seen.add(key);
-        candidates.push({...context(text,match.index,term.length),term});
+        candidates.push({...sentenceContext(text,match.index,term.length),term});
       }
     }
     const item=candidates[variant%candidates.length];

@@ -15,7 +15,7 @@ for(const topic of book){
   parts++;
   assert.equal(new Set([0,1,2].map(n=>L.normalize(L.cloze(part,n).term))).size,3,topic.number+part.label+' ismétlődő kiegészítések');
   for(let round=0;round<6;round++){
-   const word=L.cloze(part,round);assert.equal(word.before+word.term+word.after,word.text);assert.ok([part.definition,part.text,part.answer,part.example,part.anchor].some(text=>text?.includes(word.text)));assert.ok(word.term.length>=3);assert.equal(L.normalize(word.term),L.normalize(word.term.toLocaleUpperCase('hu')));
+   const word=L.cloze(part,round);assert.equal(word.before+word.term+word.after,word.text);assert.ok([part.definition,part.text,part.answer,part.example].some(text=>text.includes(word.text)));assert.ok(word.term.length>=3);assert.equal(L.normalize(word.term),L.normalize(word.term.toLocaleUpperCase('hu')));
    for(const field of ['title','definition']){const choices=L.choices(topic,part,field,topic.number*137+round);assert.ok(choices.length>=2);assert.equal(choices.filter(c=>c.id===part.label).length,1);assert.equal(new Set(choices.map(c=>c.text)).size,choices.length);for(const choice of choices)assert.equal(choice.text,topic.parts.find(p=>p.label===choice.id)[field]);}
    const words=L.wordChoices(topic,part,round,topic.number*137+round);assert.ok(words.length>=2);assert.equal(words.filter(w=>w.id==='a').length,1);assert.equal(L.normalize(words.find(w=>w.id==='a').text),L.normalize(word.term));assert.equal(new Set(words.map(w=>w.text)).size,words.length);for(const option of words)assert.ok(option.id==='a'||topic.parts.some(p=>L.phrases(p).some(item=>item.term===option.text)));
    const matching=L.matching(topic,part,round);assert.ok(matching.length>=2);assert.equal(new Set(matching.map(p=>p.definition)).size,matching.length);for(const row of matching)assert.ok([part.definition,part.text,part.answer,part.example,part.anchor].some(text=>text?.includes(row.definition.replace(' ___ ',row.title))));variants++;
@@ -23,6 +23,11 @@ for(const topic of book){
   const chunks=L.chunks(part);assert.ok(chunks.length>=2);assert.ok([part.answer,part.definition].map(s=>s.replace(/\s+/g,' ')).includes(chunks.join(' ')));
  }
 }
+const question6a=L.cloze(book[5].parts[0]);
+assert.equal(question6a.term,'IX. cikke');
+assert.equal(question6a.base,'IX. cikk');
+assert.equal(question6a.before,'Az Alaptörvény ');
+assert.equal(question6a.after,' védi a véleménynyilvánítás és a sajtó szabadságát, valamint a sajtó sokszínűségét.');
 const start=Date.UTC(2026,0,1),e=L.create();e.step=8;L.finish(e,start);assert.equal(e.successDays,1);assert.equal(e.dueAt,start+86400000);
 L.restart(e);e.step=8;L.finish(e,start+1000);assert.equal(e.successDays,1);
 L.restart(e);e.step=8;L.finish(e,start+2*86400000);assert.equal(e.successDays,2);assert.equal(e.dueAt,start+5*86400000);
