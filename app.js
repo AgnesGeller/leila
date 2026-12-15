@@ -262,11 +262,17 @@
     }
     if (state.sound) playSound();
   }
-  let audio;
-  function playSound() {
-    try { const Audio = window.AudioContext || window.webkitAudioContext; if (!Audio) return; audio ||= new Audio(); audio.resume().catch(() => {}); [523.25,659.25,783.99].forEach((frequency,i) => { const oscillator = audio.createOscillator(), gain = audio.createGain(), start = audio.currentTime+i*.1; oscillator.type = 'sine'; oscillator.frequency.value = frequency; gain.gain.setValueAtTime(0,start); gain.gain.linearRampToValueAtTime(.16,start+.025); gain.gain.exponentialRampToValueAtTime(.001,start+.32); oscillator.connect(gain); gain.connect(audio.destination); oscillator.start(start); oscillator.stop(start+.35); }); }
-    catch { notice('A hangjelzés most nem érhető el ebben a böngészőben. A gyakorlást folytathatod.'); }
+  const successSound=$('#success-sound');
+  function playSound(){
+    const status=$('#sound-status');
+    status.textContent='';
+    successSound.currentTime=0;
+    successSound.play().catch(error=>{
+      if(error.name==='AbortError')return;
+      status.textContent='A hang nem indult el. Koppints a Hang kipróbálása gombra.';
+    });
   }
+  $('#sound-preview').onclick=playSound;
   function renderThesis() {
     const total = chapters.reduce((n,c) => n+c.sections.length,0);
     let done = 0; chapters.forEach((c,i) => c.sections.forEach((_,j) => { if (state.thesis[`${i}-${j}`]?.done) done++; }));
@@ -289,7 +295,7 @@
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#settings').hidden)closeSettings(true);});
   $('#motion').onchange = e => { state.motion = e.target.checked; document.body.dataset.motion = state.motion ? 'on' : 'off'; if (!state.motion) $('#hearts').replaceChildren(); save(); };
   $('#dark-mode').onchange = e => { state.theme = e.target.checked ? 'dark' : 'light'; applyTheme(); save(); };
-  $('#sound').onchange = e => { state.sound = e.target.checked; save(); if (state.sound) playSound(); };
+  $('#sound').onchange=e=>{state.sound=e.target.checked;save();if(state.sound)playSound();else{successSound.pause();$('#sound-status').textContent='';}};
   $('#vibration').onchange = e => { state.vibration = e.target.checked; save(); if (state.vibration && !navigator.vibrate) notice('Ez a böngésző nem támogatja a rezgést. A vizuális visszajelzések továbbra is működnek.'); };
   $('#export').onclick = () => { save(); const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'}), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `leila-mentes-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000); };
   $('#import').onchange = async e => { const file = e.target.files[0]; if (!file) return; try { if (file.size > 2000000) throw Error('size'); const imported = validate(JSON.parse(await file.text())); if (!confirm('A fájlban lévő mentés lecseréli az itteni haladásodat és jegyzeteidet. Folytatod?')) return; clearTimeout(saveTimer); state = imported; save(); render(); notice('A mentést betöltöttük. Innen folytathatod.'); } catch { notice('Ezt a fájlt nem sikerült betölteni. Válassz egy LEILA-mentést tartalmazó JSON-fájlt (legfeljebb 2 MB). A jelenlegi haladásod megmaradt.'); } finally { e.target.value = ''; } };

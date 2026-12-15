@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const {chromium}=require('playwright');
 const L=require('../learning.js');
 const root=path.resolve(__dirname,'..');
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ttf':'font/ttf','.webmanifest':'application/manifest+json'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.wav':'audio/wav','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ttf':'font/ttf','.webmanifest':'application/manifest+json'};
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+url.pathname.replace(/^\/leila\//,'/').replace(/\/$/,'/index.html'));if(!file.startsWith(root+path.sep))throw Error();res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');res.end(await fs.readFile(file));}catch{res.statusCode=404;res.end();}});
 (async()=>{
  const sandbox={window:{}};vm.runInNewContext(await fs.readFile(path.join(root,'assets','material.js'),'utf8'),sandbox);const book=JSON.parse(JSON.stringify(sandbox.window.LEILA_BOOK));
@@ -71,36 +71,40 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   await page.click('#back-formats');assert.ok(await page.locator('#practice-format').isVisible());await page.click('#course-resume');assert.equal(await page.inputValue('#course-answer'),'Ezt is megőrizzük.');await page.reload();await page.click('#course-resume');await page.click('#task-previous');assert.equal(await page.inputValue('#course-word'),'megőrzött válasz');await solve(3,'a',1,1);await solve(3,'a',4,1);assert.equal(await page.locator('#course-repeat').count(),1);await page.click('#back-formats');await page.click('#back-topics');assert.equal(await page.locator('[data-topic]').count(),60);
   await page.click('#nav-topics');await chooseTopic(10);assert.ok(await page.locator('.course-material').isVisible());assert.equal(await page.locator('#practice-format').count(),0);assert.equal(await page.locator('#course-exercise').count(),0);
   await page.click('#nav-practice');await chooseTopic(60);await startAll();await noOverflow('60. tétel mobile');await page.screenshot({path:path.join(__dirname,'artifacts','courses-mobile.png'),fullPage:true});
-  // Observe real Web Audio and CSS animation. Simulate the vibration API at the device boundary.
+  // Observe native audio playback and CSS animation. Simulate the vibration API at the device boundary.
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.evaluate(()=>{
-    window.feedbackProbe={vibration:[],notes:0};
+    window.feedbackProbe={vibration:[],plays:0};
     Object.defineProperty(navigator,'vibrate',{configurable:true,value:ms=>{window.feedbackProbe.vibration.push(ms);return true;}});
-    const NativeAudio=window.AudioContext;
-    window.AudioContext=class extends NativeAudio{
-      constructor(){super();window.feedbackProbe.audio=this;}
-      createOscillator(){const oscillator=super.createOscillator(),start=oscillator.start.bind(oscillator);oscillator.start=(...args)=>{window.feedbackProbe.notes++;start(...args);};return oscillator;}
-    };
+    document.querySelector('#success-sound').addEventListener('playing',()=>window.feedbackProbe.plays++);
   });
-  await page.click('#settings-toggle');await page.check('#motion');await page.check('#vibration');await page.check('#sound');await page.click('#settings-close');
-  await chooseTopic(42);await startAll();await page.evaluate(()=>{window.feedbackProbe.notes=0;});
+  await page.click('#settings-toggle');await page.check('#motion');await page.check('#vibration');await page.check('#sound');await page.waitForFunction(()=>document.querySelector('#success-sound').ended);await page.click('#sound-preview');await page.waitForFunction(()=>window.feedbackProbe.plays===2&&document.querySelector('#success-sound').ended);await page.click('#settings-close');
+  await chooseTopic(42);await startAll();await page.evaluate(()=>{window.feedbackProbe.plays=0;});
   await page.check('input[name=course-choice][value="a"]');await submit();
-  await page.waitForFunction(()=>window.feedbackProbe.audio?.state==='running');
+  await page.waitForFunction(()=>window.feedbackProbe.plays===1&&document.querySelector('#success-sound').duration>0);
   const feedbackBounds=await page.locator('#course-feedback').boundingBox();
   assert.ok(feedbackBounds.y>=0&&feedbackBounds.y+feedbackBounds.height<=900,'A visszajelzés a látható képernyőn van');
   const effects=await page.evaluate(()=>{
     const box=document.querySelector('#course-feedback');const animation=box.getAnimations().find(a=>a.animationName==='success-unfold');
     if(animation){animation.pause();animation.currentTime=100;}
-    return {transform:getComputedStyle(box).transform,hearts:document.querySelectorAll('.heart').length,notes:window.feedbackProbe.notes,vibration:window.feedbackProbe.vibration};
+    return {transform:getComputedStyle(box).transform,hearts:document.querySelectorAll('.heart').length,plays:window.feedbackProbe.plays,vibration:window.feedbackProbe.vibration};
   });
-  assert.match(effects.transform,/matrix3d/);assert.equal(effects.hearts,9);assert.equal(effects.notes,3);assert.deepEqual(effects.vibration,[35]);
+  assert.match(effects.transform,/matrix3d/);assert.equal(effects.hearts,9);assert.equal(effects.plays,1);assert.deepEqual(effects.vibration,[35]);
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.heart').first().evaluate(el=>getComputedStyle(el).display),'none');
   await page.emulateMedia({reducedMotion:'no-preference'});await page.click('#settings-toggle');await page.uncheck('#motion');await page.uncheck('#vibration');await page.uncheck('#sound');await page.click('#settings-close');
   await chooseTopic(41);await startAll();await page.check('input[name=course-choice][value="a"]');await submit();
-  assert.deepEqual(await page.evaluate(()=>({notes:window.feedbackProbe.notes,vibration:window.feedbackProbe.vibration,animation:getComputedStyle(document.querySelector('#course-feedback')).animationName,hearts:document.querySelectorAll('.heart').length})),{notes:3,vibration:[35],animation:'none',hearts:0});
-  console.log('PASS: selected answer triggers native Web Audio (3 notes), a 35 ms vibration API call and a 3D success animation. Toggles and reduced motion respected.');
+  assert.deepEqual(await page.evaluate(()=>({plays:window.feedbackProbe.plays,vibration:window.feedbackProbe.vibration,animation:getComputedStyle(document.querySelector('#course-feedback')).animationName,hearts:document.querySelectorAll('.heart').length})),{plays:1,vibration:[35],animation:'none',hearts:0});
+  console.log('PASS: selected answer triggers native media playback, a 35 ms vibration API call and a 3D success animation. Toggles and reduced motion respected.');
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+  await context.setOffline(true);
+  const soundRange=await page.evaluate(async()=>{
+    const response=await fetch('assets/success.wav',{headers:{Range:'bytes=0-1'}});
+    return {status:response.status,range:response.headers.get('Content-Range'),length:(await response.arrayBuffer()).byteLength};
+  });
+  assert.equal(soundRange.status,206);assert.match(soundRange.range,/^bytes 0-1\/\d+$/);assert.equal(soundRange.length,2);
+  await context.setOffline(false);
   // Opening settings from deep in a lesson must be immediately visible without moving the lesson.
-  for(const [width,height] of [[320,568],[390,844]]){
+  for(const [width,height] of [[320,568],[360,640],[390,844],[430,932],[568,320],[844,390],[768,1024],[1024,768],[1440,900],[1920,1080],[2560,1440]]){
    await page.setViewportSize({width,height});
    for(const route of ['#tetel-3','#gyakorlas-3','#szakdolgozat']){
     await page.goto(url+route);
