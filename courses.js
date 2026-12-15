@@ -101,10 +101,19 @@
     ctx.save();
     activity('success');
     showSuccess();
+    const feedbackBox=$('#course-feedback');
+    const bounds=feedbackBox.getBoundingClientRect();
+    const stickyBar=document.querySelector('.catalog-back');
+    const visibleTop=(stickyBar?.getBoundingClientRect().bottom??0)+12;
+    if(bounds.bottom>innerHeight-12){
+      window.scrollBy({top:bounds.bottom-innerHeight+12,behavior:'instant'});
+    }else if(bounds.top<visibleTop){
+      window.scrollBy({top:bounds.top-visibleTop,behavior:'instant'});
+    }
     ctx.celebrate();
   }
   function showSuccess(){
-    const box=$('#course-feedback');box.hidden=false;box.className='feedback success';box.innerHTML='<p>Feladat kész! ♡</p>';const next=$('#task-forward')||$('#course-next');next.id='course-next';next.className='btn btn-leila';
+    const box=$('#course-feedback');box.hidden=false;box.className='feedback success';box.innerHTML=current()===4?'<p><strong>Feladat kész! ♡</strong></p>':'<p><strong>Helyes válasz! ♡</strong></p>';const next=$('#task-forward')||$('#course-next');next.id='course-next';next.className='btn btn-leila';
     all('input,textarea,select,button',$('#course-exercise')).forEach(input=>input.disabled=true);
     $('#course-next').textContent=entry().step===L.tasks(entry()).length-1?'Lezárom ezt a kört →':'Következő feladat →';
     $('#course-next').onclick=()=>moveTask(entry().step+1);

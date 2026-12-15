@@ -86,6 +86,8 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   await chooseTopic(42);await startAll();await page.evaluate(()=>{window.feedbackProbe.notes=0;});
   await page.check('input[name=course-choice][value="a"]');await submit();
   await page.waitForFunction(()=>window.feedbackProbe.audio?.state==='running');
+  const feedbackBounds=await page.locator('#course-feedback').boundingBox();
+  assert.ok(feedbackBounds.y>=0&&feedbackBounds.y+feedbackBounds.height<=900,'A visszajelzés a látható képernyőn van');
   const effects=await page.evaluate(()=>{
     const box=document.querySelector('#course-feedback');const animation=box.getAnimations().find(a=>a.animationName==='success-unfold');
     if(animation){animation.pause();animation.currentTime=100;}
