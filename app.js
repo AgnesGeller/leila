@@ -275,7 +275,14 @@
     all('[data-thesis-note]').forEach(el => el.oninput = () => { const id = el.dataset.thesisNote; state.thesis[id] ||= {note:'',done:false}; state.thesis[id].note = el.value; scheduleSave(); });
   }
   function closeSettings(focus=false){$('#settings').hidden=true;$('#settings-toggle').setAttribute('aria-expanded','false');if(focus)$('#settings-toggle').focus();}
-  $('#settings-toggle').onclick = () => { const panel = $('#settings'); panel.hidden = !panel.hidden; $('#settings-toggle').setAttribute('aria-expanded',!panel.hidden); };
+  $('#settings-toggle').onclick=()=>{
+    const panel=$('#settings');
+    if(!panel.hidden){closeSettings(true);return;}
+    panel.hidden=false;
+    panel.scrollTop=0;
+    $('#settings-toggle').setAttribute('aria-expanded','true');
+    $('#settings-close').focus({preventScroll:true});
+  };
   $('#settings-close').onclick=()=>closeSettings(true);
   for(const [id,hash] of [['nav-topics','#tetelek'],['nav-practice','#gyakorlas']])$('#'+id).addEventListener('click',()=>{mode='notes';window.LeilaCourses.reset();if(location.hash===hash)render();});
   document.addEventListener('click',event=>{if(!$('#settings').hidden&&!$('#settings').contains(event.target)&&!$('#settings-toggle').contains(event.target))closeSettings();});

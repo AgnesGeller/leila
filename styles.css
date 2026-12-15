@@ -96,3 +96,18 @@ html[data-theme="dark"] .topic-tile{background:#332735;color:#fff}
 .cheat-sheet{margin:18px 0;border:1px solid var(--gold);background:var(--paper)}.cheat-sheet summary{padding:12px 14px;cursor:pointer;min-height:48px;color:var(--rose);font-weight:600}.cheat-scroll{max-height:300px;max-height:min(38dvh,300px);overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 16px;scrollbar-gutter:stable;font-size:15px;line-height:1.75}.cheat-scroll h3{font-size:18px}.cheat-scroll p:last-child{margin-bottom:0}#task-jump{margin-bottom:20px}
 
 .catalog-back{position:sticky;top:var(--topbar-height,200px);z-index:50;margin:0;padding:10px 0;background:var(--paper);border-bottom:1px solid var(--line)}
+
+/* Keep the settings panel in the viewport when opened from a scrolled lesson. */
+.settings {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--topbar-height, 96px);
+  z-index: 59;
+  max-height: calc(100vh - var(--topbar-height, 96px));
+  max-height: calc(100dvh - var(--topbar-height, 96px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-top: 8px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.settings-inner { box-shadow: 0 12px 32px #39222a30; }

@@ -80,7 +80,7 @@
   $('#backup-remote').onclick=()=>{if(conflict)backup(conflict.remote.data,'masik');};
   $('#use-local').onclick=async()=>{if(!conflict||!confirm('Az itteni változat lecseréli a közös mentést. Elmentetted a másikat, ha szükséged van rá?'))return;session.revision=conflict.remote.revision;session.dirty=true;conflict=null;$('#sync-conflict').hidden=true;$('#sync-alert').hidden=true;persist();await synchronize();};
   $('#use-remote').onclick=()=>{if(!conflict||!confirm('A közös mentés lecseréli az itteni változatot. Elmentetted az ittenit, ha szükséged van rá?'))return;session.revision=conflict.remote.revision;adopt(conflict.remote.data);session.dirty=false;conflict=null;$('#sync-conflict').hidden=true;$('#sync-alert').hidden=true;persist();status('A közös mentést betöltöttük.');};
-  $('#sync-alert').onclick=()=>{$('#settings').hidden=false;$('#settings-toggle').setAttribute('aria-expanded','true');$('#sync-conflict').scrollIntoView({block:'center'});$('#use-local').focus();};
+  $('#sync-alert').onclick=event=>{event.stopPropagation();$('#settings').hidden=false;$('#settings-toggle').setAttribute('aria-expanded','true');$('#sync-conflict').scrollIntoView({block:'center'});$('#use-local').focus({preventScroll:true});};
   function queueKey(){return 'leila.activity.'+session.device;}
   function queue(){try{return JSON.parse(localStorage.getItem(queueKey())||'[]');}catch{return [];}}
   document.addEventListener('leila:activity',event=>{

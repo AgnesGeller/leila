@@ -99,6 +99,24 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
   await chooseTopic(41);await startAll();await page.check('input[name=course-choice][value="a"]');await submit();
   assert.deepEqual(await page.evaluate(()=>({notes:window.feedbackProbe.notes,vibration:window.feedbackProbe.vibration,animation:getComputedStyle(document.querySelector('#course-feedback')).animationName,hearts:document.querySelectorAll('.heart').length})),{notes:3,vibration:[35],animation:'none',hearts:0});
   console.log('PASS: selected answer triggers native Web Audio (3 notes), a 35 ms vibration API call and a 3D success animation. Toggles and reduced motion respected.');
+  // Opening settings from deep in a lesson must be immediately visible without moving the lesson.
+  for(const [width,height] of [[320,568],[390,844]]){
+   await page.setViewportSize({width,height});
+   for(const route of ['#tetel-3','#gyakorlas-3','#szakdolgozat']){
+    await page.goto(url+route);
+    if(route==='#gyakorlas-3')await startAll();
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    const before=await page.evaluate(()=>scrollY);
+    await page.tap('#settings-toggle');
+    const close=await page.locator('#settings-close').boundingBox();
+    const header=await page.locator('.topbar').boundingBox();
+    assert.ok(close&&close.y>=header.height&&close.y+close.height<=height,`${width} ${route}: a panel nincs a képernyőn`);
+    assert.equal(await page.evaluate(()=>scrollY),before);
+    await page.tap('#settings-close');
+    assert.equal(await page.locator('#settings').isVisible(),false);
+   }
+  }
+  await page.setViewportSize({width:320,height:900});await page.goto(url+'#gyakorlas');
   // Every source part and every exercise type must render at the smallest supported width.
   await page.route('**/functions/v1/leila-sync',route=>route.abort());
   let rendered=0;
