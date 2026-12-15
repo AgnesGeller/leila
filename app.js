@@ -240,8 +240,23 @@
     $('#repeat').onclick = () => { if (!confirm('Új tanulási kört kezdesz? Az előző kör válaszai és jelölései törlődnek. A szakdolgozati jegyzeteid megmaradnak.')) return; state.step = 0; state.done = []; state.mistakes = []; state.drafts = {}; state.oralPhase = 0; state.order = [2,0,3,1]; save(); render(); focusLesson(); };
     $('#read-notes').onclick = () => { mode = 'notes'; render(); focusLesson(); };
   }
+  let heartCleanup;
   function celebrate() {
-    if (state.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i=0;i<5;i++) { const heart = document.createElement('span'); heart.className = 'heart'; heart.textContent = '♥'; heart.style.left = `${38+i*6}%`; heart.style.setProperty('--heart-drift',`${(i-2)*12}px`); heart.style.animationDelay = `${i*.08}s`; $('#hearts').append(heart); setTimeout(() => heart.remove(),2200); }
+    if(state.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const container=$('#hearts');
+      const hearts=Array.from({length:9},(_,index)=>{
+        const heart=document.createElement('span');
+        heart.className='heart';
+        heart.textContent='♥';
+        heart.style.left=`${18+index*8}%`;
+        heart.style.setProperty('--heart-drift',`${(index-4)*12}px`);
+        heart.style.animationDelay=`${(index%3)*80}ms`;
+        return heart;
+      });
+      container.replaceChildren(...hearts);
+      clearTimeout(heartCleanup);
+      heartCleanup=setTimeout(()=>container.replaceChildren(),2800);
+    }
     if(state.vibration&&typeof navigator.vibrate==='function'){
       try{navigator.vibrate(35);}catch{/* A rezgést az eszköz vagy a böngésző korlátozhatja. */}
     }
@@ -249,7 +264,7 @@
   }
   let audio;
   function playSound() {
-    try { const Audio = window.AudioContext || window.webkitAudioContext; if (!Audio) return; audio ||= new Audio(); audio.resume().catch(() => {}); [523.25,659.25,783.99].forEach((frequency,i) => { const oscillator = audio.createOscillator(), gain = audio.createGain(), start = audio.currentTime+i*.1; oscillator.type = 'sine'; oscillator.frequency.value = frequency; gain.gain.setValueAtTime(0,start); gain.gain.linearRampToValueAtTime(.055,start+.02); gain.gain.exponentialRampToValueAtTime(.001,start+.32); oscillator.connect(gain); gain.connect(audio.destination); oscillator.start(start); oscillator.stop(start+.35); }); }
+    try { const Audio = window.AudioContext || window.webkitAudioContext; if (!Audio) return; audio ||= new Audio(); audio.resume().catch(() => {}); [523.25,659.25,783.99].forEach((frequency,i) => { const oscillator = audio.createOscillator(), gain = audio.createGain(), start = audio.currentTime+i*.1; oscillator.type = 'sine'; oscillator.frequency.value = frequency; gain.gain.setValueAtTime(0,start); gain.gain.linearRampToValueAtTime(.16,start+.025); gain.gain.exponentialRampToValueAtTime(.001,start+.32); oscillator.connect(gain); gain.connect(audio.destination); oscillator.start(start); oscillator.stop(start+.35); }); }
     catch { notice('A hangjelzés most nem érhető el ebben a böngészőben. A gyakorlást folytathatod.'); }
   }
   function renderThesis() {

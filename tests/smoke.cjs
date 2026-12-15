@@ -14,7 +14,7 @@ const server = http.createServer(async (req,res) => {
     if (!file.startsWith(root+path.sep)) throw Error('path');
     res.setHeader('Content-Type',types[path.extname(file)] || 'application/octet-stream');
     const content=await fs.readFile(file);
-    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v17','leila-v17-'+workerRevision):content);
+    res.end(path.basename(file)==='sw.js'&&workerRevision?content.toString().replace('leila-v18','leila-v18-'+workerRevision):content);
   } catch { res.statusCode = 404; res.end('Not found'); }
 });
 function attachMock(context){
@@ -130,12 +130,12 @@ async function login(page,role='student'){
     await feature.reload();assert.equal(await feature.locator('#auth-section').isVisible(),false);assert.equal(await feature.locator('html').getAttribute('data-theme'),'dark');assert.equal(await feature.locator('#sound').isChecked(),false);assert.equal(await feature.locator('#vibration').isChecked(),false);
     await feature.click('#practice-mode');assert.equal(await feature.locator('.lesson').evaluate(el=>getComputedStyle(el).animationName),'none');
     await feature.click('#settings-toggle');await feature.check('#motion');await feature.click('#settings-toggle');await feature.locator('#exercise button[type=submit]').click();
-    await feature.selectOption('#radio','audio');await feature.selectOption('#tv','av');await feature.selectOption('#podcast','ondemand');await feature.locator('#exercise button[type=submit]').click();assert.equal(await feature.locator('.heart').count(),5);
+    await feature.selectOption('#radio','audio');await feature.selectOption('#tv','av');await feature.selectOption('#podcast','ondemand');await feature.locator('#exercise button[type=submit]').click();assert.equal(await feature.locator('.heart').count(),9);
     await feature.emulateMedia({reducedMotion:'reduce'});assert.equal(await feature.locator('.heart').first().evaluate(el=>getComputedStyle(el).display),'none');
     await feature.click('#nav-thesis');await feature.locator('.thesis-chapter').first().locator('summary').click();await feature.fill('#note-0-0','Frissítésen át megőrzött jegyzet.');
     await feature.evaluate(async()=>{await navigator.serviceWorker.ready;});workerRevision='refresh-test';
     await Promise.all([feature.waitForNavigation(),feature.click('#refresh-app')]);await feature.locator('.thesis-chapter').first().locator('summary').click();assert.match(await feature.inputValue('#note-0-0'),/megőrzött/);
-    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v17-refresh-test')));
+    assert.ok(await feature.evaluate(async()=> (await caches.keys()).includes('leila-v18-refresh-test')));
     await features.setOffline(true);await feature.click('#refresh-app');await feature.locator('#close-refresh').waitFor();assert.match(await feature.locator('#refresh-title').innerText(),/nem sikerült/);await feature.click('#close-refresh');await features.setOffline(false);
     await feature.evaluate(()=>Object.defineProperty(navigator,'install',{configurable:true,value:undefined}));
     await feature.click('#install-app');await feature.locator('#install-dialog').waitFor();await feature.click('#close-install');assert.ok(await feature.locator('#install-app').isVisible());

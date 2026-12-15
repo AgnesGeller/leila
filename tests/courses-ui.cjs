@@ -93,7 +93,7 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
     if(animation){animation.pause();animation.currentTime=100;}
     return {transform:getComputedStyle(box).transform,hearts:document.querySelectorAll('.heart').length,notes:window.feedbackProbe.notes,vibration:window.feedbackProbe.vibration};
   });
-  assert.match(effects.transform,/matrix3d/);assert.equal(effects.hearts,5);assert.equal(effects.notes,3);assert.deepEqual(effects.vibration,[35]);
+  assert.match(effects.transform,/matrix3d/);assert.equal(effects.hearts,9);assert.equal(effects.notes,3);assert.deepEqual(effects.vibration,[35]);
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.heart').first().evaluate(el=>getComputedStyle(el).display),'none');
   await page.emulateMedia({reducedMotion:'no-preference'});await page.click('#settings-toggle');await page.uncheck('#motion');await page.uncheck('#vibration');await page.uncheck('#sound');await page.click('#settings-close');
   await chooseTopic(41);await startAll();await page.check('input[name=course-choice][value="a"]');await submit();
